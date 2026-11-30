@@ -1,0 +1,219 @@
+# Sync and encryption
+
+How a user's devices keep the same tasks, through object storage that cannot
+read them. The code is `sync-s3-js`; the hooks it uses are in `store-js`
+(`replica.js`). This describes the design as built, then what is still open.
+
+## Goals
+
+- Each device holds a full copy and can write at any time, online or not.
+- Devices converge by exchanging data through S3-compatible object storage and
+  nothing else. There is no application server.
+- **A breach of the storage exposes no user data.** Everything is encrypted on
+  the device, with a secret the storage provider never sees. This is the
+  primary goal: whoever runs the storage, including us if we ever offer one,
+  holds only ciphertext.
+- The web app and any native app sync in exactly the same way.
+
+## The secret, and setting up a device
+
+One secret protects a user's data: 32 random bytes, generated on the device
+where sync is first set up. Every device holds the same secret.
+
+What a device needs in order to sync is the *configuration*: the storage
+address, region, bucket, optional folder, the storage access key and secret
+key, and the encryption secret. A **setup code** is all of that as one line of
+text (`todo-alternative-sync-1.…`). To add a device, the user copies the setup
+code from a device that is syncing and pastes it into the new one. The same
+code, kept somewhere safe, is how the user gets back in after losing every
+device.
+
+Consequences of this simple scheme, accepted for now:
+
+- Anyone with the setup code can read and change the tasks.
+- **A lost device cannot be shut out individually.** The remedy is to change
+  the storage credentials, and set sync up afresh (new secret, new setup code)
+  on the remaining devices.
+- The configuration is stored unencrypted in the device's own app storage. A
+  compromised device is compromised.
+
+## Encryption
+
+`crypto.js`, using only the Web Crypto API.
+
+- From the secret, HKDF-SHA-256 derives the encryption key (AES-256-GCM) and a
+  **vault id**, a public 128-bit name for "data under this secret" used in
+  object paths. It reveals nothing about the secret.
+- Each stored object is `'TDA' | format version | 12-byte random nonce |
+  ciphertext and tag`.
+- AES-GCM authenticates: an object not made with the secret, or altered, is
+  rejected. Each object's path is authenticated with it, so the storage cannot
+  substitute one object for another.
+
+**What the storage can see:** the vault id, a random id for each device, how
+many objects each device writes, their sizes and when. It cannot see any
+content, nor list names, counts of tasks, or anything derived from them. Sizes
+are not padded.
+
+**What the storage (or someone with its credentials but not the secret) can
+do:** delete objects, withhold them, or add junk. Junk is detected and skipped.
+Deletion is not data loss, since every device holds a full copy, though devices
+would stop receiving each other's changes. Withholding one device's objects
+selectively would go unnoticed.
+
+## Layout and protocol
+
+`engine.js`.
+
+```
+<folder>/<vault id>/<device id>/<sequence number, 10 digits>
+```
+
+Each object is an encrypted batch of records: `{ v: 1, records: [...] }`. A
+device writes only under its own id, so no two devices ever write the same
+object, and no locking or conditional writes are needed from the storage.
+
+One round of sync:
+
+1. **Pull.** List the device folders. For each other device, list its objects
+   after the last one dealt with (a per-device cursor), fetch each in order,
+   decrypt, and merge its records into the local store.
+2. **Push.** If the outbox (below) is not empty, upload those records as this
+   device's next object.
+3. **Compact**, occasionally (below).
+
+A round with nothing to do costs one listing per device and no writes. The app
+runs a round at start, about two seconds after a local change, every minute
+while open, and when the device comes back online.
+
+**Why this is enough.** Merging records is commutative and idempotent (see
+[data model](data-model.md)). So the protocol does not need to deliver each
+change exactly once or in order: it only needs every device's records to reach
+every other device eventually. Sending or fetching something twice is harmless.
+
+**The outbox.** `store-js` keeps, in the same storage transaction as each
+write, the set of record ids changed on this device and not yet uploaded.
+Changes made by the user and imported backups go in; records fetched by sync do
+not. After a successful upload the entries are cleared, unless the record
+changed again meanwhile. It is kept in storage, not memory, because several
+browser tabs share it.
+
+**Crash safety.** The rule is never to record that something was sent or
+merged before it safely was:
+
+- The cursor for a device moves only after that object's records are durably
+  stored locally.
+- The outbox is cleared only after the upload succeeds.
+- A sequence number is claimed (saved locally) *before* uploading, and never
+  reused. If an upload's fate is unknown, the same records go again under the
+  next number. Other devices may already have fetched the first attempt, so
+  its number must never come to mean different content.
+
+**Tabs.** Browser tabs share one device id and one outbox, so only one may sync
+at a time. The web app uses the Web Locks API for this.
+
+**Pointing at different storage.** Sync state is kept per target (address,
+bucket, folder and vault). On first use of a target, everything the device
+holds is queued for upload.
+
+## Compaction
+
+Without it the storage would grow for ever, and a new device would fetch every
+batch ever written.
+
+After about 200 objects have gone by, a device uploads *everything it holds* as
+one object, marked with `covers`: for each device, the sequence number up to
+which that device's objects are now redundant, because this device had merged
+them all. It then deletes those objects.
+
+Why this loses nothing: a device that had not yet fetched a deleted object will
+fetch the compaction object instead, because that is new and so lies beyond its
+cursor. If a later compaction deletes that object, it does so only after
+writing a replacement that includes it. Readers need no special handling; a
+compaction object is merged like any other. A reader that finds an object
+listed but already deleted stops reading that device for the round and picks
+up the compaction object next time.
+
+Deleted records (tombstones) are kept in compaction objects indefinitely. They
+are small, and dropping them safely would need knowledge of every device that
+ever existed.
+
+## Requirements on the storage
+
+- The S3 operations PutObject, GetObject, DeleteObject and ListObjectsV2, with
+  Signature Version 4. `s3.js` implements these directly; there is no SDK.
+- **Consistency:** once an upload succeeds, later listings and reads see it.
+  AWS S3 provides this, as do the common alternatives as far as we know; check
+  before relying on another.
+- **For the web app, CORS:** the bucket must allow the app's origin, methods
+  GET, PUT and DELETE, and any request headers.
+- Credentials that can read, write, list and delete within the folder.
+
+## Verification
+
+- The request signing reproduces the worked examples in the AWS documentation.
+- The engine has hand-written tests for each crash point above, for
+  unreadable and newer-format objects, and for compaction.
+- **A randomized simulation** (`sync-s3-js/test/simulation.test.mjs`) is the
+  main evidence that the scheme converges and loses nothing. Up to five
+  devices, some with two tabs sharing storage, make random edits and run sync
+  rounds that are interleaved at every request to the object store. Requests
+  fail; uploads and deletions succeed without the device hearing back; devices
+  crash mid-round and restart from storage; devices join part-way; every
+  device's clock is different and sometimes jumps back; and compaction
+  thresholds are small, so devices compact concurrently with each other and
+  with everything else. An oracle merges every edit directly as it is made.
+  At the end every device, and one that joins only then, must hold exactly
+  the oracle's records: that checks both that devices agree and that what
+  they agree on includes every edit. Each run is replayable from its seed.
+  100 runs are part of the normal tests; a soak of 5,000 runs (about 1.1
+  million edits, 90,000 crashes, 35,000 compactions) passed.
+- The simulation was checked for its ability to find faults by breaking the
+  engine deliberately. It fails when the outbox is cleared before the upload,
+  when a sequence number is reused, when compaction reads from memory rather
+  than storage, and when compaction deletes more than it merged. Advancing a
+  cursor before the records are stored is caught by a hand-written test
+  instead. Two other changes (moving past a listed-but-missing object, and
+  compacting after an incomplete pull) turn out to be harmless on a consistent
+  store; the code keeps the cautious behaviour.
+- **What the simulation does not model:** an object store that is not
+  read-after-write consistent; two installations sharing a device id;
+  failures and delays inside local storage operations (covered only by the
+  hand-written tests); and the browser itself (the Web Locks mutual exclusion
+  between tabs is stood in for by a flag).
+- `sync-s3-js/tools/fake-s3.mjs` is a small stand-in S3 server that checks
+  signatures. The library's tests and the web app's browser tests run against
+  it over HTTP, the latter from real pages (so CORS and browser-set headers are
+  exercised).
+- Both of those also run against a real S3-compatible server, SeaweedFS, in
+  CI and on request locally: the library's client and a sync round trip with
+  compaction (`sync-s3-js/test/real-s3.test.mjs`), and the web app's browser
+  sync tests. SeaweedFS is used rather than MinIO because of MinIO's licence
+  change.
+- **Not yet run against AWS S3 itself**, or any hosted service. Do so before
+  trusting one with real data; the same tests can be pointed at it.
+
+## Open questions and known limits
+
+- **Revoking one device** needs per-device keys or a key-rotation protocol.
+  Deferred; see above for the manual remedy.
+- **Setup by QR code.** The setup code is long. A QR code would make phone
+  setup painless, but needs a QR encoder (and a scanner).
+- **A cloned device.** If a device's storage is copied to another machine, the
+  two share a device id and will overwrite each other's objects. Where the
+  storage supports conditional writes (`If-None-Match: *`), using them would
+  turn this into a detectable error.
+- **Clocks.** Conflicts are settled by timestamp. A device whose clock is far
+  ahead wins conflicts it should lose until others have seen its stamps; after
+  that the hybrid clock keeps ordering correct, though stamps no longer track
+  real time. Nothing currently rejects absurd stamps.
+- **Withheld objects** are not detected (sequence numbers may have gaps by
+  design). A signed per-device manifest could address this.
+- **A hosted option** for users without their own bucket needs an account
+  service to issue per-user storage credentials. The encryption design already
+  means such a service would hold nothing readable.
+- **Large stores.** A compaction object is the whole data set in one upload,
+  held in memory. Fine for task data; attachments would need another approach.
+- **Format changes.** Objects carry a format version at two levels (envelope
+  and batch). A device that meets a newer version stops reading that device's
+  objects and tells the user to update, rather than skipping data.

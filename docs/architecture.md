@@ -5,25 +5,28 @@
 ```
   web-app  (static files: HTML, CSS, ES modules)
      |
-     |  imports, via a copy in web-app/vendor/store-js
+     |  imports both libraries, via copies in web-app/vendor/
      v
-  store-js
-     TodoStore     tasks, lists, steps; the views (My Day, Planned, ...)
-        |
-     Replica       records, stamps, merging, change notification
-        |
-     Backend       IndexedDB in browsers, memory in tests
-                                              ^
-                                              |  later
-                                        sync-s3-js: feeds Replica.merge(),
-                                        listens to Replica.subscribe()
+  store-js                               sync-s3-js
+     TodoStore   tasks, lists, steps,       AutoSync    when to sync
+        |        the views                  SyncEngine  pull, push, compact
+     Replica     records, stamps,   <---->  crypto      encryption
+        |        merging, outbox            S3Client    object storage
+     Backend     IndexedDB / memory              |
+                                                 v
+                                        the user's S3-compatible bucket
 ```
+
+`sync-s3-js` does not import `store-js`. It is handed a Replica and uses a
+handful of its methods (`outbox`, `acknowledge`, `mergeDurably`, `stored`,
+`publishAll`, `getMeta`/`setMeta`), so either can be replaced.
 
 The split inside `store-js` is the important one:
 
 - **Replica** knows nothing about tasks. It holds records, stamps every write,
-  merges records from elsewhere, and tells listeners what changed. Sync will
-  attach here and should not need to know what a task is.
+  merges records from elsewhere, tells listeners what changed, and keeps an
+  outbox of what has changed locally. Sync attaches here and does not know
+  what a task is.
 - **TodoStore** is the task manager's model, written against the Replica. All
   the rules that are not about pixels live here ("My Day empties overnight",
   "Planned is sorted by due date", "a new task goes to the top"), so that a
@@ -37,9 +40,10 @@ and calls store methods in response to input. It keeps no task data of its own.
 ## Local-first
 
 The app reads and writes only local storage. There is no server, and the app
-works with no network once loaded (a service worker caches its files). Sync,
-when it arrives, is an addition running beside the app, not something the app
-waits on: every action completes locally first.
+works with no network once loaded (a service worker caches its files). Sync is
+an addition running beside the app, not something the app waits on: every
+action completes locally first, and is uploaded when possible. See
+[sync and encryption](sync.md).
 
 All records are held in memory while the app runs. A heavy personal user has
 hundreds to low thousands of tasks, which is a few hundred kilobytes. This keeps
@@ -56,10 +60,14 @@ whole reason for existing is to outlive things.
 What this means in practice:
 
 - **Dependencies between repositories are vendored.** The web app imports
-  `@todo-alternative/store` through an import map that points at
-  `vendor/store-js/`, a committed copy of `store-js/src/`. `npm run vendor` in
-  `web-app` refreshes the copy, and a test fails if it has drifted. Always edit
-  `store-js` and re-vendor; never edit the copy.
+  `@todo-alternative/store` and `@todo-alternative/sync-s3` through an import
+  map that points at `vendor/`, which holds committed copies of each library's
+  `src/`. `npm run vendor` in `web-app` refreshes the copies, and a test fails
+  if they have drifted. `sync-s3-js` likewise keeps a copy of `store-js` for
+  its tests. Always edit the library and re-vendor; never edit a copy. The
+  repositories are private, so each must be testable in CI on its own, which
+  is why the copies are committed. Deployment tooling that assembles the site
+  from the repositories could replace this later.
 - **Node is used only for tooling**: a small static server, the tests, and
   scripts. Unit tests use Node's built-in runner and need no install. Browser
   tests use Playwright, the web app's only (development) dependency.
@@ -81,8 +89,10 @@ What this means in practice:
   not visited for seven days of browser use, unless the app is installed to the
   home screen. This should be verified on a real device before anyone relies on
   the web app on iOS without installing it.
-- Until sync exists, **export is the only backup**. The app's "Your data" dialog
-  exports and imports a JSON file. Import merges; see the data model.
+- Without sync set up, **export is the only backup**. The app's "Your data"
+  dialog exports and imports a JSON file. Import merges; see the data model.
+- The sync configuration, including the storage credentials and the encryption
+  secret, is kept in the same database, unencrypted.
 - Several tabs can be open at once. They share the database and notify each
   other over a BroadcastChannel.
 
@@ -91,7 +101,11 @@ What this means in practice:
 - `store-js`: unit tests for the clock, ordering keys, merging, and the task
   model, including convergence of replicas that exchange changes in different
   orders.
+- `sync-s3-js`: request signing against the AWS documentation's examples,
+  encryption, and the engine against an in-memory store and a stand-in S3
+  server, including crash points, compaction and random multi-device runs.
 - `web-app`: unit tests for the small pure modules and the no-build checks, and
   Playwright tests that drive the real page in Chromium (adding and editing,
-  drag and drop, phone layout, two tabs, backup round trip, offline).
+  drag and drop, phone layout, two tabs, backup round trip, offline, and two
+  browser profiles syncing through the stand-in S3 server).
 - The page exposes `window.__todo` (the store) for the browser tests.

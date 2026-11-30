@@ -58,3 +58,75 @@ attachments, sharing, "Assigned to me", suggestions for My Day, themes.
 The web app follows the Android app's structure (lists, then a list, then a
 task) on a narrow screen, and shows the three side by side on a wide one. It
 uses its own name, icon and colours.
+
+## 8. One shared secret protects a user's data
+
+*November 2026.* Every device holds the same 32-byte secret, carried between
+devices by the user as part of a setup code. The primary goal is that a breach
+of the storage exposes nothing, and this achieves it with very little
+machinery. The accepted cost is that one lost device cannot be revoked on its
+own. See [sync and encryption](sync.md).
+
+## 9. Sync is per-device append-only objects, with compaction
+
+*November 2026.* Each device writes encrypted batches of changed records under
+its own prefix; others list and merge them. Because records merge in any order,
+the storage needs no locking, conditional writes or server-side logic. A device
+occasionally replaces the history with one full copy. Deleted records are kept
+for good. See [sync and encryption](sync.md).
+
+The S3 client is written directly against the HTTP API (about 150 lines)
+rather than using an SDK, in keeping with decision 2.
+
+## 10. The web app syncs exactly as a native app would
+
+*November 2026.* There is one sync mechanism, and the browser is a full
+participant: it talks to the bucket directly, holds the credentials and the
+secret, and is one device among the others. The cost is that the bucket must
+be configured to accept cross-origin requests from wherever the web app is
+served.
+
+## 11. Importing from Microsoft To Do reads the web app's local database
+
+*November 2026.* The import takes a dump of the IndexedDB database that the
+To Do web app keeps in the browser, which the user produces by pasting a short
+script into that page's developer console. The importer is
+`store-js/src/import/mstodo.js`.
+
+The alternatives were worse:
+
+- **Microsoft's Graph API** (`/me/todo/lists`). For the personal account this
+  was first tried on, on a custom-domain address, it returned only a "Flagged
+  Emails" list although the To Do apps showed forty lists. It also does not
+  expose My Day, manual ordering or list groups. An existing open-source
+  exporter uses this API and so had the same result.
+- **Outlook PST export.** Needs desktop Outlook installed and connected, and
+  then a PST decoder.
+
+The local database has everything the app shows, including My Day
+(`committed_day`), manual order (`position`), repeat rules and reminders. The
+format is undocumented and could change; it was worked out from one real
+account's data (about 11,600 tasks across 40 lists), and the importer's tests
+use a made-up file in the same shape.
+
+Choices in the importer:
+
+- Ids are derived from Microsoft's, so importing twice, or on two devices
+  that later sync, creates nothing twice.
+- Existing records are never modified by an import. It adds what is new.
+  (So it cannot pick up changes made in To Do to tasks already imported; if
+  a period of running both apps side by side turns out to need that, it will
+  need a rule for which side wins.)
+- The user chooses how much completed history to bring. Years of use leave
+  ten times as many completed tasks as open ones.
+- Repeat rules and reminders are kept as Microsoft stored them, in the task's
+  `imported` field, until those features exist.
+
+Measured with that account's full history in the web app: import about one
+second, start-up a quarter of a second, 7 MB of browser storage, edits and
+search a few milliseconds. With three months of history everything is several
+times smaller. The "all records in memory" approach (decision 5) holds at
+this size. The costly part would be sync: each compaction uploads every
+record, about 8 MB with the full history. Record size could be cut
+considerably (a stamp is stored per field, and most fields of a record share
+one) if that matters.

@@ -45,9 +45,9 @@ device even if its clock does, and never collide between devices.
 
 **Deletion** sets a `deleted` field. Records are never removed, because a
 device that has not yet heard about a deletion would otherwise bring the record
-back. Cleaning up old deleted records safely is an open question for sync.
+back. They are kept indefinitely; see [sync](sync.md).
 
-Anything arriving from outside (import now, sync later) is validated and
+Anything arriving from outside (an import, or sync) is validated and
 merged; fields with unusable values are read as defaults rather than trusted.
 
 ## Tasks, lists and steps
@@ -55,7 +55,7 @@ merged; fields with unusable values are read as defaults rather than trusted.
 | Type | Fields |
 | --- | --- |
 | `list` | `name`, `order`, `createdAt`, `deleted` |
-| `task` | `listId`, `title`, `note`, `important`, `completedAt`, `myDay`, `dueDate`, `order`, `createdAt`, `deleted` |
+| `task` | `listId`, `title`, `note`, `important`, `completedAt`, `myDay`, `dueDate`, `order`, `createdAt`, `deleted`, and on some imported tasks `imported` |
 | `step` | `taskId`, `title`, `completed`, `order`, `createdAt`, `deleted` |
 
 Points that are not obvious:
@@ -74,6 +74,9 @@ Points that are not obvious:
   neighbours' keys. Reordering writes one field of one record. Two devices
   can produce the same key independently, so ties are broken by id, and the
   store renumbers if asked to insert between two equal keys.
+- **`imported`** is set on tasks brought from another app that had settings
+  with no equivalent here yet: `{ from: 'microsoft-todo', recurrence, reminder }`
+  in that app's own format. Nothing reads it yet.
 - **Deleting a list does not touch its tasks.** A task is visible only if its
   list exists; likewise steps and their task. One write, and no problem if
   another device adds a task to the list at the same moment.
@@ -96,8 +99,10 @@ kept in `localStorage` by the web app and is not part of the store.
 
 ## Storage layout and versions
 
-IndexedDB database `todo-alternative`: object store `records` (keyed by `id`)
-and `meta` (`schemaVersion`, `deviceId`). The store refuses to open data with a
+IndexedDB database `todo-alternative`: object stores `records` (keyed by `id`),
+`outbox` (ids of records changed here and not yet uploaded by sync; see
+[sync](sync.md)) and `meta` (`schemaVersion`, `deviceId`, and sync's
+configuration and state). The store refuses to open data with a
 schema version newer than it understands, so an old cached copy of the app
 cannot damage data written by a new one.
 
