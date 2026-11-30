@@ -77,7 +77,8 @@ One round of sync:
 
 1. **Pull.** List the device folders. For each other device, list its objects
    after the last one dealt with (a per-device cursor), fetch each in order,
-   decrypt, and merge its records into the local store.
+   decrypt, and merge its records into the local store. An object that cannot
+   be read is set aside and retried in later rounds (below).
 2. **Push.** If the outbox (below) is not empty, upload those records as this
    device's next object.
 3. **Compact**, occasionally (below).
@@ -108,6 +109,20 @@ merged before it safely was:
   reused. If an upload's fate is unknown, the same records go again under the
   next number. Other devices may already have fetched the first attempt, so
   its number must never come to mean different content.
+
+**Unreadable objects.** An object that will not decrypt is usually junk: not
+written with the secret, or damaged for good. But a store can also return the
+wrong bytes for a sound object for a while, and treating that as junk would
+lose what the object holds. So the engine moves on to the objects after it
+(nothing depends on order), remembers it, and tries it again every round. It
+gives up, with a warning, only after it has failed at least five times over
+at least three days. Until then the object counts as not merged, so this
+device's compactions do not cover or delete it. If another device, which could
+read it, compacts it away, its contents arrive in that compaction object.
+
+An object in a *newer format* is different: the engine stops reading that
+device's objects there and tells the user to update, since what follows may
+depend on understanding it.
 
 **Tabs.** Browser tabs share one device id and one outbox, so only one may sync
 at a time. The web app uses the Web Locks API for this.
@@ -158,7 +173,8 @@ ever existed.
   main evidence that the scheme converges and loses nothing. Up to five
   devices, some with two tabs sharing storage, make random edits and run sync
   rounds that are interleaved at every request to the object store. Requests
-  fail; uploads and deletions succeed without the device hearing back; devices
+  fail; uploads and deletions succeed without the device hearing back; some
+  reads return rubbish or half an object; devices
   crash mid-round and restart from storage; devices join part-way; every
   device's clock is different and sometimes jumps back; and compaction
   thresholds are small, so devices compact concurrently with each other and
@@ -166,12 +182,15 @@ ever existed.
   At the end every device, and one that joins only then, must hold exactly
   the oracle's records: that checks both that devices agree and that what
   they agree on includes every edit. Each run is replayable from its seed.
-  100 runs are part of the normal tests; a soak of 5,000 runs (about 1.1
-  million edits, 90,000 crashes, 35,000 compactions) passed.
+  100 runs are part of the normal tests. Soaks of 5,000 runs (about 1.1
+  million edits, 90,000 crashes, 35,000 compactions) and, after garbled reads
+  were added, 3,000 more (23,000 garbled reads) passed.
 - The simulation was checked for its ability to find faults by breaking the
   engine deliberately. It fails when the outbox is cleared before the upload,
   when a sequence number is reused, when compaction reads from memory rather
-  than storage, and when compaction deletes more than it merged. Advancing a
+  than storage, when compaction deletes more than it merged, when an
+  unreadable object is skipped at once rather than retried, and when
+  compaction covers an object still being retried. Advancing a
   cursor before the records are stored is caught by a hand-written test
   instead. Two other changes (moving past a listed-but-missing object, and
   compacting after an incomplete pull) turn out to be harmless on a consistent
@@ -207,6 +226,10 @@ ever existed.
   ahead wins conflicts it should lose until others have seen its stamps; after
   that the hybrid clock keeps ordering correct, though stamps no longer track
   real time. Nothing currently rejects absurd stamps.
+- **Junk delays cleanup.** Because an unreadable object is retried for three
+  days before being given up on, genuine junk in a device's folder holds back
+  compaction of that folder for that long. Harmless, but objects accumulate
+  meanwhile.
 - **Withheld objects** are not detected (sequence numbers may have gaps by
   design). A signed per-device manifest could address this.
 - **A hosted option** for users without their own bucket needs an account
