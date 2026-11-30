@@ -130,3 +130,20 @@ this size. The costly part would be sync: each compaction uploads every
 record, about 8 MB with the full history. Record size could be cut
 considerably (a stamp is stored per field, and most fields of a record share
 one) if that matters.
+
+## 12. The web app is deployed as a container with stack
+
+*November 2026.* `web-app/stack/` packages the app for
+[stack](https://github.com/bozemanpass/stack), using its `static-content`
+wrapper (nginx serving the repository's files, with `.dockerignore` limiting
+them to the app's own). Each push to `main` publishes the image to GHCR. This
+is the same arrangement as parking-buddy.
+
+The container is stateless and holds nothing of any user's: tasks are in each
+browser, and sync goes from the browser directly to the user's bucket. So
+there is nothing to back up, and replacing the container loses nothing.
+
+The stock nginx configuration sends no caching headers, so the service worker
+asks the server to revalidate every file it refreshes rather than trusting the
+browser's cache. Without that, a browser could mix old and new files after an
+update.
