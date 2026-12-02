@@ -18,14 +18,16 @@ test it.
 | [`store-js`](../store-js) | The data layer: mergeable records, storage backends, and the task/list/step model. Plain JavaScript, no dependencies, runs in browsers and Node. | Working, tested |
 | [`web-app`](../web-app) | The web app: a static single-page app, installable and usable offline. Uses `store-js` and `sync-s3-js`. | First version working, tested |
 | [`sync-s3-js`](../sync-s3-js) | Sync between a user's devices through S3-compatible object storage, encrypted on the device. Plain JavaScript, no dependencies. | Working, tested against SeaweedFS; not yet tried against AWS S3 or another hosted service |
+| `android-app` | The Android app, in Kotlin, with its own port of the store and sync code. | Not started |
 
-All four are expected to be checked out side by side in one directory.
+All of them are expected to be checked out side by side in one directory.
 
 ## Documents
 
 - [Architecture](docs/architecture.md): the parts, how they depend on each other, and the conventions the code follows.
 - [Data model](docs/data-model.md): how tasks are stored, and why that shape was chosen with sync in mind.
 - [Sync and encryption](docs/sync.md): how devices sync through storage that cannot read the data, and what is still open.
+- [Formats](docs/formats.md): the exact formats and rules that every implementation (JavaScript, Android, iOS) must share.
 - [Decisions](docs/decisions.md): the choices made so far and the reasons, newest last.
 
 ## Scope
@@ -36,6 +38,8 @@ supplies. Lists, tasks, steps, importance, My Day, due dates with a Planned
 view, notes, search, manual ordering, backup export/import, and importing
 from Microsoft To Do.
 
+**Next:** the Android app (decision 13).
+
 **Later:** a hosted storage option; revoking a
-single device; native mobile and desktop apps; and the remaining To Do features
+single device; an iOS app and desktop apps; and the remaining To Do features
 (reminders, recurring tasks, list groups, attachments, sharing).

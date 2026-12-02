@@ -232,6 +232,10 @@ ever existed.
   meanwhile.
 - **Withheld objects** are not detected (sequence numbers may have gaps by
   design). A signed per-device manifest could address this.
+- **Setting up a bucket is too hard for most people.** Creating a bucket,
+  an access key and CORS rules, then filling in the form, was confusing even
+  for a technical user setting up DigitalOcean Spaces. Options include
+  step-by-step guides per provider, and the hosted option below.
 - **A hosted option** for users without their own bucket needs an account
   service to issue per-user storage credentials. The encryption design already
   means such a service would hold nothing readable.

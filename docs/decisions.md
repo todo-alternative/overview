@@ -147,3 +147,37 @@ The stock nginx configuration sends no caching headers, so the service worker
 asks the server to revalidate every file it refreshes rather than trusting the
 browser's cache. Without that, a browser could mix old and new files after an
 update.
+
+## 13. Native apps are fully native, starting with Android
+
+*December 2026.* The mobile apps are written in each platform's own language
+and toolkit (Kotlin on Android, Swift on iOS), using only the platform's own
+libraries, and include their own ports of the store and sync code. Android
+comes first; iOS needs a Mac to build.
+
+The alternatives were to wrap the web app in a native shell (Capacitor), or
+to write native screens over the JavaScript libraries running in an embedded
+engine. Fully native was chosen because:
+
+- The code is written by AI agents, so the usual cost of needing people
+  skilled in each platform does not apply.
+- The app is well specified, so keeping three versions in step is mostly a
+  matter of checking them against one specification.
+- It suits decision 2: no cross-platform framework or toolchain to keep up
+  with, only each platform's own.
+- The shared core is small (about 1,700 lines) and uses only standard
+  cryptography (AES-GCM, HKDF, HMAC, SHA-256) that both platforms provide.
+
+The risk is that the copies of the core disagree, and devices then lose or
+corrupt each other's data without any error. To guard against that, the
+JavaScript code is the reference; [formats](formats.md) specifies everything
+the copies must agree on; test vectors generated from the JavaScript code
+are reproduced by every port's tests; and sync between a JavaScript device
+and a native one is tested against a real S3 server.
+
+The Microsoft To Do importer stays in the web app only: a user imports there,
+and sync carries the result to their other devices.
+
+Each app's repository (`android-app`, later `ios-app`) holds its port of the
+core as a separate module within it, not as a repository of its own, since
+each port has only one user.
