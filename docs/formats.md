@@ -385,9 +385,12 @@ Per *target*, the string `<endpoint>/<bucket>/<folder>/<vault id>` (with
 `<folder>/` absent when empty), kept in local storage:
 
 - `seq`: the last sequence number used. Starts at 0.
-- `cursors`: for each other device, the last sequence number dealt with.
+- `cursors`: for each other device, the sequence number of the last object
+  merged.
 - `since`: objects seen or written since the last compaction.
 - `retry`: objects that could not be read, by key: `{ since: ms, tries }`.
+- `ignored`: objects beyond their device's cursor that have been given up on,
+  by key: `true`.
 
 and which target is current. Switching to a target that is not current queues
 every local record for upload (and starts that target's state afresh if new).
@@ -405,19 +408,31 @@ storage).
 
 1. **Retry** each object in `retry`: fetch and merge it. If it merged, or is
    now missing, drop the entry. If unreadable again or newer, increment
-   `tries`; give up on it (drop it, with a warning) only when it is unreadable,
-   `tries` is at least 5, and at least 3 days have passed since `since`.
+   `tries`; give up on it (drop it, with a warning, and add it to `ignored`)
+   only when it is unreadable, `tries` is at least 5, and at least 3 days have
+   passed since `since`.
 2. **Pull.** List the device folders under `<folder>/<vault id>/` (delimiter
    `/`). For each device other than this one, list its objects after its cursor
    (`start-after` the key of the cursor's sequence), and for each, in order:
+   - already in `retry` or `ignored`: skip it;
    - missing when fetched (listed but deleted since): stop this device for the
      round;
    - newer: stop this device for the round;
-   - unreadable: add to `retry` with `tries` = 1;
+   - unreadable: add to `retry` with `tries` = 1, add 1 to `since`, and **leave
+     the cursor where it is**;
    - otherwise merge its records **and wait until they are durably stored**.
+     Then, and only then, set the cursor to its sequence number and save, and
+     set `since` to 0 if it was a compaction object, else add 1.
 
-   Then, and only then, set the cursor to its sequence number and save, and set
-   `since` to 0 if it was a compaction object, else add 1.
+   The cursor moves only to objects that were merged. If it moved to
+   unreadable ones, junk with a high sequence number, which anyone holding the
+   storage credentials can put in a device's folder, would hide everything
+   that device wrote afterwards. (This changed in December 2026; before, the
+   cursor moved past unreadable objects.)
+
+   After each device, drop from `ignored` any of its keys that were not in
+   the listing or are not beyond its cursor; after all devices, any key of a
+   device no longer listed.
 3. **Push.** If the outbox is not empty: read it (with the records as stored),
    claim the next sequence number (`seq + 1`) and **save it before
    uploading**, upload the batch, clear the outbox entries, add 1 to `since`

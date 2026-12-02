@@ -5,7 +5,8 @@ The library has all of it, tested: the keys (`keys.js`), the records
 (`epochs.js`), the layer that follows the secret as it changes
 (`device-sync.js`) with set-up, joining, removal, recovery and passing on new
 storage credentials, and setup codes and recovery kits as text (`config.js`).
-Not yet built: test vectors, removals in the randomized simulation, the
+A randomized simulation with a stolen device that misbehaves checks it (see
+"A device that does not go quietly"). Not yet built: test vectors, the
 Android port, and everything in the web app, which still uses the old single
 secret. See "Order of work" at the end.
 
@@ -233,6 +234,9 @@ listing:
    the last looked at, read the highest. If they open under the epoch's
    secret, differ from those in use, and work when tried, use them from now
    on. Credentials the storage refuses are not taken up.
+7. If this device changed credentials and has not yet seen the old ones
+   refused, try them. Once they are refused, upload everything again and
+   tell the other devices to (see "A device that does not go quietly").
 
 **Removing a device, and recovery.** One operation, `replaceSecret`, on any
 device, whether or not it belongs. The user pastes the recovery kit and
@@ -288,7 +292,10 @@ device, keeping none of the old ones.
 | Keep everything it held | Nothing to be done | None |
 | Read objects written to the old vault before the others switched | Sees changes made between its last sync and the removal | Step 4 of removal deletes them; a device slow to switch may write a few more |
 | Write to the old vault | A device that has not yet seen the new epoch merges them | Each device looks for a new epoch before pulling, so only if the record is hidden (next row) |
+| Delete or overwrite what other devices write to the new vault, before the rest have read it | Devices miss each other's changes, and cannot tell | Change the storage credentials: once the old key is refused, every device uploads everything again |
 | Delete the epoch record, or everything | Devices that had seen it put it back; data survives on every device | Change the storage credentials |
+| Overwrite the epoch record with junk | A device that had not seen it stays on the old vault; nobody new can join | Removal still works, from the removing device's own copy. Once the old key is refused, every device writes the record again |
+| Put junk with a high number in another device's folder | Nothing: readers skip it and still see what that device writes next | None needed |
 | Invite devices of its own | They appear in the list, resting on its word | They go when it goes |
 | Overwrite or delete another device's entry | That device is not believed, or is believed only on the removed device's word, and so cannot be kept. A deleted entry is put back by its owner; an overwritten one is not noticed | That device is added again with a setup code. It is never handed the secret under another's name |
 | Put junk anywhere | Skipped, as now | Change the storage credentials |
@@ -304,71 +311,97 @@ others. Removal is not an undo; a backup is.
 everything, since it holds the storage credentials too. The remedy is a new
 recovery key, which means setting sync up afresh.
 
-## Format versions
+## A device that does not go quietly
 
-What exists now: a version byte in each sealed object, `v` in each batch, a
-version in the setup code prefix, and versions in backup files and local
-storage. A device that meets a newer object stops reading that device's
-folder and asks the user to update. Two things are missing:
+A removed device that keeps the storage credentials can go on doing damage
+until the old access key is deleted, and each kind of damage needs something
+to undo it. Working through that case by simulation changed the code in six
+places:
 
-- **Nothing says what version a vault as a whole uses.** A device learns of a
-  newer scheme only by fetching a newer object, and nothing tells it to stop
-  writing the old way.
-- **The version byte is checked before the object is authenticated**, and has
-  to be, since a device cannot authenticate a format it does not know. So
-  anyone who can write to the bucket can put `TDA` and a high version byte in
-  a device's folder, and every reader stops reading that folder for good and
-  holds off compaction. A removed device could do exactly this.
+- **The engine's cursor no longer moves past an object it could not read.**
+  Before, one piece of junk with a high sequence number in a device's folder
+  hid everything that device wrote afterwards, from every reader, for good.
+  This is a change to the engine itself, and so to
+  [formats](formats.md) section 8 and its vectors: **the Android port needs
+  the same change.**
+- **When the old access key dies, everything is uploaded again.** A device
+  that changed credentials tries the old ones once a round. When the storage
+  refuses them, whoever else held them is shut out, and only then is it safe
+  to repair: the device queues everything it holds for upload, writes the
+  epoch record and its own entry again, and leaves a note in the storage at
+  which every other device does the same. Until then the app can show that
+  the old key is still in use (`status().oldCredentialsWork`).
+- **Removal works from the removing device's own copy of the epoch record**
+  if the storage has nothing genuine as new. Otherwise a device could
+  prevent its own removal by overwriting the record.
+- **Passed-on credentials deleted from the storage are put back** by any
+  device that has them.
+- **A device locked out of the storage keeps its place** when it is given a
+  new setup code: it keeps its keys and its entry in the signed record, and
+  takes only the new storage details.
+- **Storage details given to a device afresh take precedence** over
+  credentials it took up earlier, which may be dead.
 
-The epoch record fixes both. It states the vault's format version, signed. A
-device that does not know that version asks the user to update and does not
-sync. Within a vault whose version it does know, an object with an unknown
-version byte is junk: retried and given up on like any other unreadable
-object, not waited for. The `v` inside a batch is authenticated and keeps its
-present meaning.
+**The simulation** (`sync-s3-js/test/simulation-devices.test.mjs`) is built
+like the engine's: it holds every request to the storage and decides which
+happens next, fails requests, loses responses, garbles reads, crashes
+devices mid-operation and gives them different clocks. On top of that,
+devices join with setup codes, are removed (some innocent, which find out
+and join again; some stolen), access keys are changed and old ones deleted,
+sometimes before every device has the new one. A stolen device forges
+entries for other devices, and once removed writes changes of its own to its
+old vault, and for as long as its key works deletes objects, overwrites them
+with junk and plants junk under names of its choosing, anywhere in the
+bucket.
 
-## Existing vaults
+At the end, every honest device, and one that joins only then, must hold
+exactly what an independent record of every honest edit holds: nothing lost,
+and nothing the thief wrote after its removal. No stolen device or key of
+one may be in the epoch record in force.
 
-There is no migration. The few vaults that exist belong to testers, who set
-sync up afresh once this is released. A device running the new app does not
-read or write a vault of the old kind, and says so; the old setup code is
-refused with a message to set sync up again.
+1,200 runs passed (337,000 edits, 21,500 crashes, 3,400 removals, 546
+thefts, 6,700 acts of vandalism, 3,000 forged entries, 3,100 changes of
+access key). Forty runs are part of the normal tests. Broken deliberately,
+the code fails the simulation when: the cursor moves past unreadable objects;
+nothing is uploaded again when the old key dies; a device may rest on the
+word of one not kept; an entry's one-off signature is not checked; a new
+epoch is not taken up; a deleted epoch record is not put back; and removal
+relies on the record in the storage. It does not catch the old vault being
+deleted before all of it was read, which loses data only when the storage
+held the only copy; a hand-written test covers that.
 
-## Still to settle
+**What it showed cannot be promised**, and steers round:
 
-- **The recovery kit's form.** It holds the storage configuration, a private
-  key and the unlock secret, about 850 characters, and a setup code is about
-  1,250. A printable page with a QR
-  code would help, and needs the QR encoder that setup codes also want.
-- **Keeping devices that the lost device invited.** They are dropped, and
-  must be added again. If the lost device is the one that set sync up and
-  invited all the others, that is every other device. Two ways to soften
-  this: let the recovery key be used at any time to list the current devices
-  in a new record (without removing anyone), so that fewer rest on another
-  device's word; or let each device remember the entries it has checked, and
-  keep those it saw before the loss.
-- **An overwritten device entry is not noticed** by its owner, only a deleted
-  one. The owner finds out when it is left out of the next epoch.
-- **A vault that loses a tie** between two records made at once is never
-  deleted from the storage.
-- **Local protection.** The secret and credentials are stored unencrypted on
-  each device. An app lock or platform key storage would make "the thief can
-  unlock the device" a higher bar. Separate from this, and complementary.
-- **Withheld objects** remain undetected, as now.
+- **What only the stolen device held is lost with it.**
+- **A round already under way when a device is removed** may still read the
+  old vault, and pick up what the removed device writes there in that
+  moment.
+- **A removed device that hides the record of its own removal** (deletes or
+  overwrites it before some device has seen it) keeps that device reading
+  the old vault, the removed device's writes included, until another device
+  puts the record back. Then those writes spread to the rest. Every fourth
+  run has a thief that does this, and is held to a weaker check: the honest
+  devices agree, and hold every honest edit except where a write of the
+  thief's to the same field is newer.
+
+The second and third are the same weakness: merging cannot be undone, so a
+device that reads the removed device's writes before learning of the removal
+keeps them. Both end when the old access key is deleted.
 
 ## Order of work
 
 Done, in `sync-s3-js`: keys, epoch records, invitations and device entries,
 the new round step, set-up, joining, removal and recovery, passing on new
-storage credentials, setup codes and recovery kits as text, and treating an
-unknown version byte as junk. The tests include a removed device forging
-entries, hiding records and writing junk.
+storage credentials, setup codes and recovery kits as text, treating an
+unknown version byte as junk, and the repairs and simulation described under
+"A device that does not go quietly".
 
 Still to do:
 
-1. `sync-s3-js`: test vectors; removals and a hostile removed device in the
-   randomized simulation; removing the old single-secret configuration once
-   nothing uses it.
-2. `formats.md` and `sync.md` updated to match, then the Android port.
+1. `sync-s3-js`: test vectors for the new formats; removing the old
+   single-secret configuration once nothing uses it.
+2. `formats.md` and `sync.md` brought up to date with the new formats (the
+   engine's cursor change is already in both), then the Android port,
+   starting with that cursor change.
 3. `web-app`: set-up showing the recovery kit, the device list, removal,
    recovery, and changing storage credentials.
