@@ -116,7 +116,10 @@ wrong bytes for a sound object for a while, and treating that as junk would
 lose what the object holds. So the engine moves on to the objects after it
 (nothing depends on order), remembers it, and tries it again every round. It
 gives up, with a warning, only after it has failed at least five times over
-at least three days. Until then the object counts as not merged, so this
+at least three days. The cursor for that device does not move to an object
+that could not be read, so junk with a high sequence number cannot hide what
+the device writes afterwards; the object is remembered separately and skipped
+when it is listed again. Until then the object counts as not merged, so this
 device's compactions do not cover or delete it. If another device, which could
 read it, compacts it away, its contents arrive in that compaction object.
 
@@ -169,6 +172,10 @@ ever existed.
 - The request signing reproduces the worked examples in the AWS documentation.
 - The engine has hand-written tests for each crash point above, for
   unreadable and newer-format objects, and for compaction.
+- **A second randomized simulation** (`simulation-devices.test.mjs`) does the
+  same for devices being added and removed, including a stolen device that
+  misbehaves for as long as it can. See
+  [removing a device](device-revocation.md).
 - **A randomized simulation** (`sync-s3-js/test/simulation.test.mjs`) is the
   main evidence that the scheme converges and loses nothing. Up to five
   devices, some with two tabs sharing storage, make random edits and run sync
