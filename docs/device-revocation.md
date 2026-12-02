@@ -1,14 +1,13 @@
 # Removing a device
 
-**Status: agreed (decision 16), built in `sync-s3-js`, not yet in the apps.**
+**Status: agreed (decision 16), built in `sync-s3-js` and the web app; not yet on Android.**
 The library has all of it, tested: the keys (`keys.js`), the records
 (`epochs.js`), the layer that follows the secret as it changes
 (`device-sync.js`) with set-up, joining, removal, recovery and passing on new
 storage credentials, and setup codes and recovery kits as text (`config.js`).
 A randomized simulation with a stolen device that misbehaves checks it (see
-"A device that does not go quietly"). Not yet built: test vectors, the
-Android port, and everything in the web app, which still uses the old single
-secret. See "Order of work" at the end.
+"A device that does not go quietly"). The web app uses it (see "In the web
+app"). Not yet built: test vectors and the Android port. See "Order of work" at the end.
 
 Until the web app has moved over, [sync and encryption](sync.md) and
 [formats](formats.md) describe what users run. The formats here are in the
@@ -403,5 +402,34 @@ Still to do:
 2. `formats.md` and `sync.md` brought up to date with the new formats (the
    engine's cursor change is already in both), then the Android port,
    starting with that cursor change.
-3. `web-app`: set-up showing the recovery kit, the device list, removal,
-   recovery, and changing storage credentials.
+
+## In the web app
+
+All in the Your data dialog (`web-app/js/sync.js`), tested in a browser
+against an S3 server whose access keys the test changes:
+
+- **Set up** asks for a name for the device and ends by showing the recovery
+  kit, which must be ticked as saved. It is held in memory until then and
+  never stored; if the page is closed first it is gone, and sync has to be
+  set up again.
+- **Devices** lists them; **Remove a device** asks for the kit, shows the
+  devices to keep, and afterwards leads to **Change storage key**.
+- While the old key still works the dialog says so
+  (`status().oldCredentialsWork`), and stops when a round finds it refused.
+- After a key change, the saved kit holds a dead key. **Update my recovery
+  kit** takes the old kit and gives one with the new key.
+- **I have a recovery kit**, on a device that is not syncing, lists the
+  devices, lets the user choose which to keep, and starts syncing.
+- A removed device shows that it was removed, and a device refused by the
+  storage is offered **Use a new setup code**; both join again with a code.
+- A device with the old single-secret configuration is told sync has to be
+  set up again. Nothing is carried over.
+
+What it stores: the storage configuration under `sync.storage`, and the
+library's own state under `sync.device`, both in the replica's storage.
+
+Not done there yet: a QR code for the setup code; a way to correct the
+storage key in an old kit by hand when recovering after the key in it has
+been deleted (the user would need the updated kit); and a warning to devices
+resting on a removed device's word before they are dropped with it (the
+library refuses with a message, and the user unticks them).

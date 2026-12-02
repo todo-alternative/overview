@@ -28,7 +28,7 @@ All of them are expected to be checked out side by side in one directory.
 - [Data model](docs/data-model.md): how tasks are stored, and why that shape was chosen with sync in mind.
 - [Sync and encryption](docs/sync.md): how devices sync through storage that cannot read the data, and what is still open.
 - [Formats](docs/formats.md): the exact formats and rules that every implementation (JavaScript, Android, iOS) must share.
-- [Removing a device](docs/device-revocation.md): a proposal, agreed but not built, for per-device keys and a recovery key, so that a lost device can be shut out.
+- [Removing a device](docs/device-revocation.md): per-device keys and a recovery key, so that a lost device can be shut out. Built in `sync-s3-js` and the web app.
 - [Decisions](docs/decisions.md): the choices made so far and the reasons, newest last.
 
 ## Scope
@@ -37,10 +37,11 @@ All of them are expected to be checked out side by side in one directory.
 them, encrypted, between devices through an S3-compatible bucket the user
 supplies. Lists, tasks, steps, importance, My Day with suggestions, due
 dates with a Planned view, notes, search, manual ordering, backup
-export/import, and importing from Microsoft To Do.
+export/import, importing from Microsoft To Do, and removing a lost device
+from sync with a recovery kit.
 
 **Next:** the Android app (decision 13).
 
-**Later:** removing a single device (decision 16, designed but not built); a
+**Later:** removing a device on Android (decision 16; done in the web app); a
 hosted storage option; an iOS app and desktop apps; and the remaining To Do
 features (reminders, recurring tasks, list groups, attachments, sharing).
