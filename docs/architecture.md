@@ -109,3 +109,16 @@ What this means in practice:
   drag and drop, phone layout, two tabs, backup round trip, offline, and two
   browser profiles syncing through the stand-in S3 server).
 - The page exposes `window.__todo` (the store) for the browser tests.
+- `android-app`: the port of the core against every test vector, and against a
+  real S3 server, including syncing with the JavaScript code itself (run by
+  Node) so that each reads the other's objects.
+
+**One local S3 server for everything.** The tests that need a real server
+read `S3_TEST_ENDPOINT` and its companions, in every repository. CI starts
+SeaweedFS for them; on a development machine, `android-app/tools/test-s3.sh
+start` runs the same server on port 9100 and keeps its data, and it serves
+the JavaScript tests, the Kotlin tests, and trying sync by hand from the web
+app (`http://localhost:9100`) and from the Android emulator
+(`http://10.0.2.2:9100`, the emulator's name for the host). Each test run
+works under a fresh prefix and deletes it afterwards, so tests and data
+entered by hand can share the server.

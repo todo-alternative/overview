@@ -208,3 +208,56 @@ domain the project owns, written backwards. `todo-alternative.com` would give
 was registered as well, and the Android app is `com.todoalternative.app` (its
 core `com.todoalternative.core`). An application id cannot change once
 published. The iOS bundle id should follow the same pattern.
+
+## 16. A device can be removed: per-device keys and a recovery key
+
+*December 2026. Reverses the accepted cost in decision 8. Agreed, not yet
+built.* For general use, a stolen device must be removable without setting
+sync up afresh by hand. The design is in
+[removing a device](device-revocation.md). In short:
+
+- The vault keeps one symmetric secret, but the secret can be replaced. Each
+  device has its own key pair, and a record signed by a recovery key holds the
+  current secret wrapped to each device that belongs. Removing a device means
+  a new secret and a new vault for the rest, which reuses what the engine
+  already does when its target changes. A list of recipients on every object
+  was considered and rejected: it needs the same signed list of devices, and
+  changes the object format as well.
+- **Only the recovery key can remove a device.** It is kept by the user, off
+  every device. Letting any device remove any other would let a thief remove
+  the owner's devices first. The cost is that losing the recovery key means
+  falling back to setting sync up afresh.
+- **Removal is followed by changing the storage credentials**, which the user
+  does at their provider and the app passes on to the remaining devices.
+  Devices share the bucket's credentials, so nothing less stops a removed
+  device deleting objects or adding junk. A hosted storage service could do
+  better with credentials per device; that is left until such a service is
+  designed.
+- The signed record also states the vault's format version, which closes two
+  gaps in how format changes are detected today.
+- **Algorithms must be ones browsers provide**, so that the web app needs no
+  cryptography library (decision 2). The native apps may use a library for
+  cryptography if the platform lacks something, which qualifies decision 13.
+  The design as proposed needs none: it uses P-256 throughout.
+- **No migration.** The only vaults in existence belong to a couple of
+  testers, who will set sync up afresh.
+
+## 17. Storage is reached over https, except in testing
+
+*December 2026.* Plain http to the storage server is for CI and for testing on
+a developer's machine only. No production use is foreseen without TLS, even for
+storage a user hosts at home: the data is encrypted end to end, but the
+storage credentials travel with every request.
+
+The shared configuration rules (formats section 7) still accept `http://`
+addresses, because the tests and the web app's local testing need them. Each
+app then limits where they work:
+
+- **Android:** release builds allow https only (Android's default); debug
+  builds also allow plain http to the development machine (`10.0.2.2`,
+  `localhost`, `127.0.0.1`). When the sync settings screen is written, a
+  release build should refuse an `http://` address with a clear message rather
+  than fail later with a network error.
+- **Web app:** a page served over https cannot reach an http address anyway
+  (browsers block mixed content), except `localhost`, which is what local
+  testing uses.
