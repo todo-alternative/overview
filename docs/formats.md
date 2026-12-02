@@ -54,6 +54,18 @@ keep each field's value as a raw JSON value, not only as typed properties.
 Numbers must round-trip exactly: values written by JavaScript are IEEE 754
 doubles (times in ms are integers below 2^53).
 
+> Notes for ports, from the Android one. Platform JSON libraries tend to differ
+> from JavaScript's `JSON` in small ways that matter here: how a double is
+> written (JavaScript writes the shortest digits that read back as the same
+> double, `1e+21` but `100000000000000000000`, `1.5e-7` but `0.000001`), which
+> characters a string escapes (only `"`, `\`, control characters and lone
+> surrogates), and whether a repeated key keeps its first position (it does).
+> The Android port has its own small reader and writer for this reason, tested
+> against Node's output. One JavaScript behaviour no port need copy: objects
+> list keys that look like array indices (`"2"`) first. No format here uses
+> such keys, but where a value is compared as JSON text (section 5.5, "equal by
+> value"), the key order of an object value matters.
+
 **Merge.** Merging an incoming record into the local one (same `id`):
 
 1. If there is no local record, the incoming one is taken as it is, including
@@ -211,6 +223,20 @@ User lists are sorted by *manual*; steps within a task by *manual*.
 Planned groups (Earlier, Today, Tomorrow, Later) are by comparison with today
 and today + 1 day.
 
+**My Day suggestions** are open tasks not in My Day, in groups. Each task
+goes in the first group it fits, and empty groups are left out:
+
+| Group | Tasks | Sorted |
+| --- | --- | --- |
+| `yesterday` | `myDay` is the date before today | *newest* |
+| `overdue` | `dueDate` before today | *due* |
+| `today` | `dueDate` is today | *newest* |
+| `upcoming` | `dueDate` after today | *due* |
+| `recent` | `createdAt` at or after now minus 7 × 86,400,000 ms | *newest* |
+
+`myDay` here is the stored value, read as a date (anything that is not a
+valid date counts as none).
+
 Search: trim the query; if empty there are no results. Otherwise compare
 lower-cased text (Unicode default lower-casing, not locale-specific) by
 substring.
@@ -291,13 +317,23 @@ messages are the user's, so ports should keep their meaning):
 
 | Field | Rule |
 | --- | --- |
-| `endpoint` | trimmed, parsed as a URL, scheme `http` or `https`; stored as its origin: `scheme://host[:port]`, host lower-case, default port dropped, any path or query dropped |
+| `endpoint` | trimmed, parsed as a URL (see below), scheme `http` or `https`; stored as its origin: `scheme://host[:port]`, host lower-case, default port dropped, any path or query dropped |
 | `region` | trimmed; `us-east-1` if empty |
 | `bucket` | trimmed; must match `^[A-Za-z0-9][A-Za-z0-9._-]{1,62}$` |
 | `prefix` (the folder) | trimmed, leading and trailing `/` removed; must match `^[A-Za-z0-9._/-]*$` and not contain `//`. May be empty |
 | `accessKeyId`, `secretAccessKey` | trimmed; both required |
 | `addressing` | `virtual` if exactly that, otherwise `path` |
 | `secret` | must be a valid secret (base64url of exactly 32 bytes); not trimmed |
+
+"Parsed as a URL" means by the [WHATWG URL Standard](https://url.spec.whatwg.org/),
+which is what JavaScript's `URL` does. Platform URL classes (Java's `URI`,
+Foundation's `URL`) are stricter and differ in detail, so a port may need to
+extract the origin itself. What matters for `http` and `https`: the scheme is
+case-insensitive; any number of `/` or `\` may follow `scheme:`; the host ends
+at the first `/`, `\`, `?` or `#`; anything up to the last `@` is user
+information and is dropped; a port may be given with leading zeros; text with
+no scheme (`s3.example.com`) is not a URL; any other scheme is "must start with
+https:// or http://", not "not a web address".
 
 **A setup code** is
 
@@ -453,7 +489,7 @@ reproduce every output.
 | `store-js/vectors/order.json` | Section 4: `keyBetween` (300 cases), errors, long insertion runs, validity, sorting |
 | `store-js/vectors/records.json` | Section 1: record validity and merging |
 | `store-js/vectors/dates.json` | Section 5.1: date validity and arithmetic, Planned groups |
-| `store-js/vectors/model.json` | Sections 5.2 to 5.4: one set of records full of awkward values, and every view, count, search and read value it gives |
+| `store-js/vectors/model.json` | Sections 5.2 to 5.4: one set of records full of awkward values, and every view, count, search, suggestion group and read value it gives |
 | `store-js/vectors/actions.json` | Section 5.5: sequences of user actions and every record they change |
 | `sync-s3-js/vectors/crypto.json` | Section 6: derivation, sealing with given nonces, opening and its failures, secrets, base64url |
 | `sync-s3-js/vectors/setup-codes.json` | Section 7: normalising configurations; encoding and decoding setup codes |

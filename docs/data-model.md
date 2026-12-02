@@ -92,6 +92,13 @@ The built-in views are computed, not stored:
 | Planned | open tasks with a `dueDate`, by date; the app groups them as Earlier, Today, Tomorrow, Later |
 | Tasks, or a list | open tasks in manual order, then completed, most recent first |
 
+My Day also offers **suggestions**, tasks to add to it: open tasks left in
+yesterday's My Day, then overdue, due today, and due later, then tasks added
+in the last week. Leftovers from yesterday can be found because `myDay` keeps
+the date rather than a yes/no. Microsoft To Do's suggestions also use a
+model to pick out tasks that seem important; these are plain rules, so every
+app gives the same ones. The exact rules are in [formats](formats.md).
+
 ## Not synced
 
 How a device displays things (for example whether Completed is collapsed) is
