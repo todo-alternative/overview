@@ -181,3 +181,30 @@ and sync carries the result to their other devices.
 Each app's repository (`android-app`, later `ios-app`) holds its port of the
 core as a separate module within it, not as a repository of its own, since
 each port has only one user.
+
+## 14. The Android app uses AndroidX and Jetpack Compose
+
+*December 2026.* This qualifies decision 13's "only the platform's own
+libraries". On Android, AndroidX is the platform's library in practice: Google
+publishes and supports it, the platform's own documentation assumes it, and
+Jetpack Compose, the current way to build Android screens, is part of it.
+Without it the app would use the older View system and write by hand what
+AndroidX provides (lists, drag to reorder, theming, lifecycle handling).
+
+Decision 2's reasoning, that a large framework costs more than it gives,
+applies to the web, where frameworks such as React sit on top of a platform
+that already does the job. It does not carry over to a library the platform
+vendor maintains as the platform's toolkit.
+
+The port of the core stays without dependencies: it is a translation of plain
+JavaScript and has no use for AndroidX. On iOS the question does not arise,
+since SwiftUI is part of Apple's SDK.
+
+## 15. App identifiers come from todoalternative.com
+
+*December 2026.* Android application ids and Kotlin packages are named after a
+domain the project owns, written backwards. `todo-alternative.com` would give
+`com.todo_alternative`, since a hyphen is not allowed, so `todoalternative.com`
+was registered as well, and the Android app is `com.todoalternative.app` (its
+core `com.todoalternative.core`). An application id cannot change once
+published. The iOS bundle id should follow the same pattern.
