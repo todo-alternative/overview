@@ -214,8 +214,9 @@ ever existed.
 
 ## Open questions and known limits
 
-- **Revoking one device** needs per-device keys or a key-rotation protocol.
-  Deferred; see above for the manual remedy.
+- **Removing one device** is designed but not built: see
+  [removing a device](device-revocation.md) and decision 16. Until it is, the
+  manual remedy above is the only one.
 - **Setup by QR code.** The setup code is long. A QR code would make phone
   setup painless, but needs a QR encoder (and a scanner).
 - **A cloned device.** If a device's storage is copied to another machine, the
@@ -243,4 +244,8 @@ ever existed.
   held in memory. Fine for task data; attachments would need another approach.
 - **Format changes.** Objects carry a format version at two levels (envelope
   and batch). A device that meets a newer version stops reading that device's
-  objects and tells the user to update, rather than skipping data.
+  objects and tells the user to update, rather than skipping data. Two gaps:
+  nothing states the version of a vault as a whole, and the envelope's version
+  byte is read before the object is authenticated, so junk claiming a newer
+  version stops readers of that device's folder for good. The proposal for
+  [removing a device](device-revocation.md) addresses both.

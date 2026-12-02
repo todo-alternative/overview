@@ -28,6 +28,7 @@ All of them are expected to be checked out side by side in one directory.
 - [Data model](docs/data-model.md): how tasks are stored, and why that shape was chosen with sync in mind.
 - [Sync and encryption](docs/sync.md): how devices sync through storage that cannot read the data, and what is still open.
 - [Formats](docs/formats.md): the exact formats and rules that every implementation (JavaScript, Android, iOS) must share.
+- [Removing a device](docs/device-revocation.md): a proposal, agreed but not built, for per-device keys and a recovery key, so that a lost device can be shut out.
 - [Decisions](docs/decisions.md): the choices made so far and the reasons, newest last.
 
 ## Scope
@@ -40,6 +41,6 @@ export/import, and importing from Microsoft To Do.
 
 **Next:** the Android app (decision 13).
 
-**Later:** a hosted storage option; revoking a
-single device; an iOS app and desktop apps; and the remaining To Do features
-(reminders, recurring tasks, list groups, attachments, sharing).
+**Later:** removing a single device (decision 16, designed but not built); a
+hosted storage option; an iOS app and desktop apps; and the remaining To Do
+features (reminders, recurring tasks, list groups, attachments, sharing).
