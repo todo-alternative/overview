@@ -1,11 +1,11 @@
 # Removing a device
 
-**Status: agreed (decision 16), partly built.** The core is in `sync-s3-js`
-and tested there: the keys (`keys.js`), the records (`epochs.js`), and the
-layer that follows the secret as it changes (`device-sync.js`), with set-up,
-joining, removal and recovery. Not yet built: the setup code and recovery kit
-as text, passing on new storage credentials, the change to how unknown
-version bytes are treated, test vectors, removals in the simulation, the
+**Status: agreed (decision 16), built in `sync-s3-js`, not yet in the apps.**
+The library has all of it, tested: the keys (`keys.js`), the records
+(`epochs.js`), the layer that follows the secret as it changes
+(`device-sync.js`) with set-up, joining, removal, recovery and passing on new
+storage credentials, and setup codes and recovery kits as text (`config.js`).
+Not yet built: test vectors, removals in the randomized simulation, the
 Android port, and everything in the web app, which still uses the old single
 secret. See "Order of work" at the end.
 
@@ -133,10 +133,9 @@ are the 65-byte uncompressed point, which Java wraps in a fixed prefix.
 ```
 <folder>/<root id>/epochs/<epoch, 10 digits>-<16 hex digits>            signed by the recovery key
 <folder>/<root id>/devices/<the same number and hex>/<device id>       a device that joined during that epoch
+<folder>/<root id>/storage/<the same number and hex>/<number, 10 digits>  new storage credentials
 <folder>/<vault id>/<device id>/<sequence>                             unchanged
 ```
-
-(New storage credentials will go under `<root id>/storage/`; not built.)
 
 The **root id** is a hash of the recovery public key, so it names the user's
 data for as long as the recovery key lasts, across any number of vaults, and
@@ -196,8 +195,9 @@ reader has re-encoded, so ports need not agree on how to write JSON.
 
 Besides what it keeps now: its own keys; the root id and recovery public key;
 the current epoch's name, secret and record (to put back if it goes missing);
-its own device entry, if it joined in this epoch; and, if it has been
-removed, the epoch that left it out.
+its own device entry, if it joined in this epoch; if it has been removed, the
+epoch that left it out; and any storage credentials it has taken up since it
+was set up, with the number of the last such object it looked at.
 
 ## Operations
 
@@ -229,7 +229,10 @@ listing:
    entry is missing from the bucket, put it back. This undoes a removed
    device deleting them.
 
-(6, not built: if there are storage credentials for this epoch, adopt them.)
+6. If there are storage credentials for this epoch with a higher number than
+   the last looked at, read the highest. If they open under the epoch's
+   secret, differ from those in use, and work when tried, use them from now
+   on. Credentials the storage refuses are not taken up.
 
 **Removing a device, and recovery.** One operation, `replaceSecret`, on any
 device, whether or not it belongs. The user pastes the recovery kit and
@@ -257,12 +260,23 @@ on any other device's word.
 
 **Changing the storage credentials.** The user makes a new access key at
 their provider, leaving the old one working, and enters it on one device.
-That device writes it under `storage/`, encrypted under the current epoch's
-secret, so a removed device cannot read it. The other devices adopt it on
-their next round. Once they have, the user deletes the old key at the
-provider. A device that did not sync in between is locked out of the bucket
-and needs a new setup code. Doing this before the removal would hand the new
-key to the device being removed, so the app offers it only afterwards.
+That device tries it, then writes it under `storage/`, encrypted under the
+current epoch's secret, so a removed device cannot read it. The other devices
+take it up on their next round (step 6). Once they have, the user deletes the
+old key at the provider. A device that did not sync in between is locked out
+of the bucket and needs a new setup code. Doing this before the removal would
+hand the new key to the device being removed, so the app should offer it only
+afterwards. Setup codes and recovery kits made after the change carry the new
+key, so **a recovery kit saved before it holds a key that no longer works**:
+the user should save a new one, or will need to get the key from their
+provider when recovering.
+
+**Setup codes and recovery kits** are each one line of text:
+`todo-alternative-sync-2.` or `todo-alternative-recovery-1.`, then the
+base64url of JSON. A setup code holds the storage configuration, the recovery
+public key, the epoch's name and secret, and the invitation. A recovery kit
+holds the storage configuration and the recovery key. A setup code of the old
+kind (`-1.`) is refused with a message saying why.
 
 **Recovery after losing every device** is the operation above, on a new
 device, keeping none of the old ones.
@@ -308,10 +322,10 @@ folder and asks the user to update. Two things are missing:
 
 The epoch record fixes both. It states the vault's format version, signed. A
 device that does not know that version asks the user to update and does not
-sync (built). Within a vault whose version it does know, an object with an
-unknown version byte is junk: retried and given up on like any other
-unreadable object, not waited for (not built: the engine still waits). The
-`v` inside a batch is authenticated and keeps its present meaning.
+sync. Within a vault whose version it does know, an object with an unknown
+version byte is junk: retried and given up on like any other unreadable
+object, not waited for. The `v` inside a batch is authenticated and keeps its
+present meaning.
 
 ## Existing vaults
 
@@ -323,7 +337,8 @@ refused with a message to set sync up again.
 ## Still to settle
 
 - **The recovery kit's form.** It holds the storage configuration, a private
-  key and the unlock secret, about 500 characters. A printable page with a QR
+  key and the unlock secret, about 850 characters, and a setup code is about
+  1,250. A printable page with a QR
   code would help, and needs the QR encoder that setup codes also want.
 - **Keeping devices that the lost device invited.** They are dropped, and
   must be added again. If the lost device is the one that set sync up and
@@ -344,14 +359,16 @@ refused with a message to set sync up again.
 ## Order of work
 
 Done, in `sync-s3-js`: keys, epoch records, invitations and device entries,
-the new round step, set-up, joining, removal and recovery, with tests that
-include a removed device forging entries and hiding records.
+the new round step, set-up, joining, removal and recovery, passing on new
+storage credentials, setup codes and recovery kits as text, and treating an
+unknown version byte as junk. The tests include a removed device forging
+entries, hiding records and writing junk.
 
 Still to do:
 
-1. `sync-s3-js`: the setup code and recovery kit as text; passing on new
-   storage credentials; treating an unknown version byte as junk; test
-   vectors; removals and a hostile removed device in the simulation.
+1. `sync-s3-js`: test vectors; removals and a hostile removed device in the
+   randomized simulation; removing the old single-secret configuration once
+   nothing uses it.
 2. `formats.md` and `sync.md` updated to match, then the Android port.
 3. `web-app`: set-up showing the recovery kit, the device list, removal,
    recovery, and changing storage credentials.
