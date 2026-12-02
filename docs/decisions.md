@@ -261,3 +261,9 @@ app then limits where they work:
 - **Web app:** a page served over https cannot reach an http address anyway
   (browsers block mixed content), except `localhost`, which is what local
   testing uses.
+- **A device joins on the word of the device that invited it** (added while
+  building). A setup code carries a one-off signing key that the inviting
+  device has signed, and the newcomer signs its entry with it. Without this,
+  a device about to be removed could overwrite another device's entry with
+  its own keys and be handed the next secret. The cost is that a device
+  invited by a device that is not kept is dropped too, and is added again.
