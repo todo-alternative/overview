@@ -310,10 +310,11 @@ Opening, in this order:
 2. Version byte not 1: from a newer version ("version").
 3. Decryption or authentication fails: wrong secret or altered ("auth").
 
-## 7. Sync configuration and setup codes
+## 7. Storage configuration
 
-A configuration has eight string fields, normalised as follows (the error
-messages are the user's, so ports should keep their meaning):
+Where the storage is and the credentials for it: seven string fields,
+normalised as follows (the error messages are the user's, so ports should
+keep their meaning):
 
 | Field | Rule |
 | --- | --- |
@@ -323,7 +324,6 @@ messages are the user's, so ports should keep their meaning):
 | `prefix` (the folder) | trimmed, leading and trailing `/` removed; must match `^[A-Za-z0-9._/-]*$` and not contain `//`. May be empty |
 | `accessKeyId`, `secretAccessKey` | trimmed; both required |
 | `addressing` | `virtual` if exactly that, otherwise `path` |
-| `secret` | must be a valid secret (base64url of exactly 32 bytes); not trimmed |
 
 "Parsed as a URL" means by the [WHATWG URL Standard](https://url.spec.whatwg.org/),
 which is what JavaScript's `URL` does. Platform URL classes (Java's `URI`,
@@ -335,20 +335,12 @@ information and is dropped; a port may be given with leading zeros; text with
 no scheme (`s3.example.com`) is not a URL; any other scheme is "must start with
 https:// or http://", not "not a web address".
 
-**A setup code** is
+The text that carries a configuration between devices, with what else a
+device needs to join, is the setup code of section 13.8.
 
-```
-todo-alternative-sync-1.<base64url of the UTF-8 JSON of the normalised configuration>
-```
-
-(This is the older kind of setup code, with one secret for good. Apps that
-remove devices use the codes of section 13.8 and refuse this one.)
-
-Encoders write the JSON keys in the order above, with no whitespace, so that
-every implementation produces the same code. Decoders: remove all whitespace
-from the input (codes get wrapped when pasted); if it starts with
-`todo-alternative-sync-<digits>.` but not `…-1.`, it is from a newer version;
-otherwise decode, parse, and normalise as above, accepting keys in any order.
+(Until December 2026 a configuration also held one secret, for good, and a
+setup code was `todo-alternative-sync-1.` followed by the base64url of its
+JSON. Nothing reads those now; section 13.8 says how they are refused.)
 
 ## 8. Sync
 
@@ -513,7 +505,7 @@ reproduce every output.
 | `store-js/vectors/model.json` | Sections 5.2 to 5.4: one set of records full of awkward values, and every view, count, search, suggestion group and read value it gives |
 | `store-js/vectors/actions.json` | Section 5.5: sequences of user actions and every record they change |
 | `sync-s3-js/vectors/crypto.json` | Section 6: derivation, sealing with given nonces, opening and its failures, secrets, base64url |
-| `sync-s3-js/vectors/setup-codes.json` | Section 7: normalising configurations; encoding and decoding setup codes |
+| `sync-s3-js/vectors/storage.json` | Section 7: normalising storage configurations |
 | `sync-s3-js/vectors/s3-requests.json` | Section 9: exact HTTP requests, signatures included, and how responses are read |
 | `sync-s3-js/vectors/bucket.json` | Section 8: a bucket left by real devices (with a compaction, a newer-format object, a damaged object and names to ignore), and the records and sync state a new device must reach in two rounds |
 | `sync-s3-js/vectors/compaction.json` | Section 8.5: a device compacting, and what remains |
@@ -543,9 +535,7 @@ device running an old port would disagree with the rest without noticing.
 
 How a vault's secret is replaced so that a device can be removed. The reasons
 are in [removing a device](device-revocation.md); the code is `keys.js`,
-`epochs.js` and `device-sync.js` in `sync-s3-js`. An app using this scheme
-does not use the single-secret configuration and setup code of section 7,
-only its storage fields.
+`epochs.js` and `device-sync.js` in `sync-s3-js`.
 
 ### 13.1 Keys, signatures and wrapped secrets
 
@@ -836,8 +826,8 @@ todo-alternative-recovery-1.<base64url of UTF-8 JSON>
 { "storage": { … }, "recovery": { "signingKey": "…", "publicKey": "…", "unlock": "…" } }
 ```
 
-`storage` is the first seven fields of section 7, normalised the same way
-and written in that order. Encoders write the keys in the order shown with no
+`storage` is the configuration of section 7, normalised, with its fields
+written in that order. Encoders write the keys in the order shown with no
 whitespace. Decoders remove all whitespace from the input first, then:
 
 - A setup code: text starting `todo-alternative-recovery-1.` is a recovery
