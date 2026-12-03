@@ -91,8 +91,10 @@ What this means in practice:
   the web app on iOS without installing it.
 - Without sync set up, **export is the only backup**. The app's "Your data"
   dialog exports and imports a JSON file. Import merges; see the data model.
-- The sync configuration, including the storage credentials and the encryption
-  secret, is kept in the same database, unencrypted.
+- The sync configuration (the storage credentials, the current encryption
+  secret, and which devices belong) is kept in the same database,
+  unencrypted. The device's own private keys are there too, as keys the
+  browser will use but not export. The recovery kit is not kept at all.
 - Several tabs can be open at once. They share the database and notify each
   other over a BroadcastChannel.
 

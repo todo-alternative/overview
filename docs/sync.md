@@ -17,31 +17,47 @@ read them. The code is `sync-s3-js`; the hooks it uses are in `store-js`
 
 ## The secret, and setting up a device
 
-One secret protects a user's data: 32 random bytes, generated on the device
-where sync is first set up. Every device holds the same secret.
+A user's data is protected by a secret: 32 random bytes that every device
+syncing it holds. **The secret can be replaced**, which is how a device is
+removed: the devices that stay are given a new one and the removed device is
+not. Each secret's lifetime is an *epoch*. How that works, and what it can
+and cannot promise, is in [removing a device](device-revocation.md); this
+document covers what happens within one epoch.
 
-What a device needs in order to sync is the *configuration*: the storage
-address, region, bucket, optional folder, the storage access key and secret
-key, and the encryption secret. A **setup code** is all of that as one line of
-text (`todo-alternative-sync-1.…`). To add a device, the user copies the setup
-code from a device that is syncing and pastes it into the new one. The same
-code, kept somewhere safe, is how the user gets back in after losing every
-device.
+What a device is configured with is the *storage*: its address, region,
+bucket, optional folder, access key and secret key. Beyond that:
 
-Consequences of this simple scheme, accepted for now:
+- **Each device has keys of its own**, made on it and never leaving it. The
+  secret is delivered wrapped to each device's key.
+- **The user holds a recovery kit**, shown once when sync is first set up and
+  kept on no device. It is the only thing that can remove a device, and the
+  way back in after losing every device.
+- **A setup code** (`todo-alternative-sync-2.…`) adds one device: the user
+  copies it from a device that is syncing and pastes it into the new one. It
+  holds the storage details, the current secret and a one-off invitation.
 
-- Anyone with the setup code can read and change the tasks.
-- **A lost device cannot be shut out individually.** The remedy is to change
-  the storage credentials, and set sync up afresh (new secret, new setup code)
-  on the remaining devices.
-- The configuration is stored unencrypted in the device's own app storage. A
-  compromised device is compromised.
+Consequences, accepted:
+
+- Anyone with an unused setup code, or the recovery kit, can read and change
+  the tasks. A setup code stops being any use when the secret is next
+  replaced; the recovery kit never does.
+- The storage details and the current secret are stored unencrypted in the
+  device's own app storage. A compromised device is compromised, until it is
+  removed.
+- The storage credentials are shared by all devices, so after removing a
+  device the user changes them at the provider. The app passes the new ones
+  to the other devices.
+
+(Before December 2026 there was one secret for good, carried in a
+`todo-alternative-sync-1.…` setup code that was also the backup. Nothing is
+carried over from that; `sync-s3-js` still exports it until the Android port
+has moved.)
 
 ## Encryption
 
 `crypto.js`, using only the Web Crypto API.
 
-- From the secret, HKDF-SHA-256 derives the encryption key (AES-256-GCM) and a
+- From an epoch's secret, HKDF-SHA-256 derives the encryption key (AES-256-GCM) and a
   **vault id**, a public 128-bit name for "data under this secret" used in
   object paths. It reveals nothing about the secret.
 - Each stored object is `'TDA' | format version | 12-byte random nonce |
@@ -51,7 +67,8 @@ Consequences of this simple scheme, accepted for now:
   substitute one object for another.
 
 **What the storage can see:** the vault id, a random id for each device, how
-many objects each device writes, their sizes and when. It cannot see any
+many objects each device writes, their sizes and when; and each device's
+public keys, and when devices were added and secrets replaced. It cannot see any
 content, nor list names, counts of tasks, or anything derived from them. Sizes
 are not padded.
 
@@ -123,16 +140,19 @@ when it is listed again. Until then the object counts as not merged, so this
 device's compactions do not cover or delete it. If another device, which could
 read it, compacts it away, its contents arrive in that compaction object.
 
-An object in a *newer format* is different: the engine stops reading that
-device's objects there and tells the user to update, since what follows may
-depend on understanding it.
+A *newer format* is different: a device stops and tells the user to update,
+since what follows may depend on understanding it. What says a vault is in a
+newer format is its signed epoch record. Within a vault, a batch that opens
+but declares a newer version stops the reading of that device's objects; an
+object whose unauthenticated version byte is unknown is treated as junk,
+because anyone with the storage credentials can write one.
 
 **Tabs.** Browser tabs share one device id and one outbox, so only one may sync
 at a time. The web app uses the Web Locks API for this.
 
 **Pointing at different storage.** Sync state is kept per target (address,
 bucket, folder and vault). On first use of a target, everything the device
-holds is queued for upload.
+holds is queued for upload. A new epoch is a new vault, and so a new target.
 
 ## Compaction
 
@@ -221,10 +241,10 @@ ever existed.
 
 ## Open questions and known limits
 
-- **Removing one device** is designed but not built: see
-  [removing a device](device-revocation.md) and decision 16. Until it is, the
-  manual remedy above is the only one.
-- **Setup by QR code.** The setup code is long. A QR code would make phone
+- **Removing a device** has limits of its own, listed in
+  [removing a device](device-revocation.md): what the removed device already
+  holds, and what it can still do until the storage credentials are changed.
+- **Setup by QR code.** The setup code is long (about 1,250 characters). A QR code would make phone
   setup painless, but needs a QR encoder (and a scanner).
 - **A cloned device.** If a device's storage is copied to another machine, the
   two share a device id and will overwrite each other's objects. Where the
@@ -249,10 +269,7 @@ ever existed.
   means such a service would hold nothing readable.
 - **Large stores.** A compaction object is the whole data set in one upload,
   held in memory. Fine for task data; attachments would need another approach.
-- **Format changes.** Objects carry a format version at two levels (envelope
-  and batch). A device that meets a newer version stops reading that device's
-  objects and tells the user to update, rather than skipping data. Two gaps:
-  nothing states the version of a vault as a whole, and the envelope's version
-  byte is read before the object is authenticated, so junk claiming a newer
-  version stops readers of that device's folder for good. The proposal for
-  [removing a device](device-revocation.md) addresses both.
+- **Format changes.** The signed epoch record states the format of its
+  vault, and a device that meets a newer one stops and tells the user to
+  update. Moving to a new format is therefore a new epoch. No such move has
+  been made yet, so the path is untried.
