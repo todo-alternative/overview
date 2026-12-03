@@ -7,7 +7,9 @@ The library has all of it, tested: the keys (`keys.js`), the records
 storage credentials, and setup codes and recovery kits as text (`config.js`).
 A randomized simulation with a stolen device that misbehaves checks it (see
 "A device that does not go quietly"). The web app uses it (see "In the web
-app"). Not yet built: test vectors and the Android port. See "Order of work" at the end.
+app"). The exact formats and rules are in [formats](formats.md) section 13,
+with test vectors (`sync-s3-js/vectors/devices.json`). Not yet built: the
+Android port. See "Order of work" at the end.
 
 Until the web app has moved over, [sync and encryption](sync.md) and
 [formats](formats.md) describe what users run. The formats here are in the
@@ -397,11 +399,11 @@ unknown version byte as junk, and the repairs and simulation described under
 
 Still to do:
 
-1. `sync-s3-js`: test vectors for the new formats; removing the old
-   single-secret configuration once nothing uses it.
-2. `formats.md` and `sync.md` brought up to date with the new formats (the
-   engine's cursor change is already in both), then the Android port,
-   starting with that cursor change.
+1. The Android port, from [formats](formats.md) section 13 and
+   `vectors/devices.json`, starting with the engine's cursor change
+   (section 8.4).
+2. `sync-s3-js`: removing the old single-secret configuration once Android
+   no longer uses it. `sync.md` still describes the single secret in places.
 
 ## In the web app
 
