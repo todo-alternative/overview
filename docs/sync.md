@@ -244,8 +244,9 @@ ever existed.
 - **Removing a device** has limits of its own, listed in
   [removing a device](device-revocation.md): what the removed device already
   holds, and what it can still do until the storage credentials are changed.
-- **Setup by QR code.** The setup code is long (about 1,250 characters). A QR code would make phone
-  setup painless, but needs a QR encoder (and a scanner).
+- **Setup by QR code** goes one way only: the web app shows a setup code as a QR code and the
+  Android app scans it (decision 19). The Android app shows its codes as text, and the web app
+  does not scan.
 - **A cloned device.** If a device's storage is copied to another machine, the
   two share a device id and will overwrite each other's objects. Where the
   storage supports conditional writes (`If-None-Match: *`), using them would

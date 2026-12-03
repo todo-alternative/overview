@@ -297,3 +297,81 @@ this the private keys were PKCS #8 text beside the tasks.
 - The store and sync code stay a plain JVM module: it takes the place keys
   are kept, and what closes the rest, as interfaces, and defaults to keeping
   them in the clear, which is what its tests and vectors use.
+
+## 19. A setup code can be scanned: our own QR encoder in the web app, ZXing in the Android app
+
+*December 2026.* A setup code is about 1,250 characters, and getting it from
+a desktop browser to a phone by copy and paste is where setting up a phone
+goes wrong (codes arrive cut short). So the web app also shows the code as a
+QR code, and the Android app can scan it.
+
+- **The QR code is the setup code's text and nothing else** (formats section
+  13), as bytes, at the lowest level of error correction: it is read off a
+  screen, and less correction means larger squares. It comes to 117 squares a
+  side. Scanning is another way to fill in the same field; everything after
+  that is unchanged, and so is what a code is good for (one device, until
+  the next removal).
+- **The web app draws it with its own encoder** (`js/qr.js`, about 250
+  lines), keeping decision 2: no third-party code in the web app.
+- **The Android app reads it with ZXing** (`com.google.zxing:core`), with
+  CameraX for the camera. This is an exception to decisions 13 and 14, which
+  allow only the platform and AndroidX: neither has a QR decoder. The
+  alternative was Google's ML Kit scanner, which needs Play services; ZXing
+  is plain Java, open source, has no dependencies of its own, and runs
+  entirely in the app. Writing our own decoder (finding a code in a camera
+  picture) is far more than writing an encoder, and worth less.
+- **Tested across the two:** the web app's tests have no decoder, so it
+  writes codes it draws to a file and the Android app's tests read every one
+  with ZXing. That found that ZXing sometimes takes part of a large code's
+  data for one of its corner patterns and reads nothing; the Android app
+  then tries the other candidates.
+- **The camera** is asked for only when the user chooses to scan, pictures
+  are read on the device and dropped, and the app works without it (paste).
+- **Not done:** a QR code for the recovery kit (it is meant to be kept off
+  the device, not passed between screens); the Android app showing its own
+  setup codes as QR codes; scanning in the web app. Scanning with a real
+  camera has not been tried yet.
+
+## 20. On iOS, all cryptography goes through the platform (CryptoKit)
+
+*December 2026. Narrows, for iOS, the allowance in decision 16 that a native
+app may use a cryptography library where the platform lacks something.* The
+iOS app does its cryptography with CryptoKit and the Security framework only.
+It does not bundle a cryptography library, and it does not carry its own
+implementation of an algorithm, even a standard one.
+
+The reason is the App Store, not engineering. Every submission must answer
+export compliance questions about encryption, and the answer depends on where
+the encryption comes from:
+
+- An app that uses only the encryption in Apple's operating systems needs no
+  documentation.
+- An app that implements standard algorithms itself, or brings them in a
+  library, "instead of, or in addition to" the system's, must supply
+  documents: among them a declaration to the French authorities before it
+  can be distributed in France.
+- An app with an algorithm of its own design needs a US export
+  classification as well.
+
+So a bundled library would cost paperwork for as long as the app is
+published, where the platform costs none. This is the rule as understood when
+written; check Apple's export compliance pages at submission.
+
+What follows:
+
+- **Nothing in the current formats is affected.** CryptoKit has all of it:
+  SHA-256, HMAC, HKDF, AES-GCM, and ECDH and ECDSA on P-256, and the Secure
+  Enclave holds P-256 keys. The S3 request signing needs only HMAC and
+  SHA-256.
+- **A future change of algorithm must be one CryptoKit provides**, as well as
+  one browsers provide (decision 16). An algorithm that only a library could
+  supply on iOS is to be avoided, not accommodated.
+- **Code that is not cryptography is not covered:** base64url, the signature
+  and key encodings, and the like are written in the app as on Android.
+- With only platform encryption, the app's `Info.plist` can set
+  `ITSAppUsesNonExemptEncryption` to say so, and App Store Connect then does
+  not ask at each upload. Which value is right is to be settled against
+  Apple's questions at the first submission.
+
+Android is unchanged: Google Play makes no such distinction, and the Android
+app already uses only the platform's cryptography.

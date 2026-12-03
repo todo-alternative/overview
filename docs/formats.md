@@ -171,8 +171,12 @@ midpoint(a, b):            # a: lower digits ("" = 0); b: upper digits, or none 
 | Type | Fields as written |
 | --- | --- |
 | `list` | `name` (string), `order` (key), `createdAt` (ms), `deleted` (bool) |
-| `task` | `listId` (string), `title` (string), `note` (string), `important` (bool), `completedAt` (ms or null), `myDay` (date or null), `dueDate` (date or null), `order` (key), `createdAt` (ms), `deleted` (bool); and on some imported tasks `imported` (object) |
+| `task` | `listId` (string), `title` (string), `note` (string), `important` (bool), `completedAt` (ms or null), `myDay` (date or null), `myDayOrder` (key or null), `dueDate` (date or null), `order` (key), `createdAt` (ms), `deleted` (bool); and on some imported tasks `imported` (object) |
 | `step` | `taskId` (string), `title` (string), `completed` (bool), `order` (key), `createdAt` (ms), `deleted` (bool) |
+
+`myDayOrder` is the task's place in My Day, which the user arranges
+separately from its place in its list. Tasks written before it existed
+(December 2026) do not have the field.
 
 A *date* is `YYYY-MM-DD`, a calendar date with no time zone, and must be a
 real date (`2026-02-30` is not). "Today" is the device's local date.
@@ -193,6 +197,7 @@ synced as it is):
 | `completedAt` | the value if a finite number, else absent. A task is completed when this is present (0 counts) |
 | `dueDate` | the value if a valid date, else absent |
 | `myDay` | the task is in My Day exactly when the value equals today's date as a string |
+| `myDayOrder` | the value if a valid order key, else absent |
 
 ### 5.3 What is visible
 
@@ -210,10 +215,12 @@ Comparators (all ties fall through to the next rule, ending with order then id):
 - *completion*: `completedAt` descending.
 - *due*: `dueDate` ascending (string comparison), then *newest*.
 - *manual*: order key, then id.
+- *my day*: tasks with a `myDayOrder` first, by that key; then those
+  without, by *newest*.
 
 | View | Open tasks | Completed tasks |
 | --- | --- | --- |
-| My Day | in My Day, by *newest* | in My Day, by *completion* |
+| My Day | in My Day, by *my day* | in My Day, by *completion* |
 | Important | `important`, not completed, by *newest* | none |
 | Planned | with a `dueDate`, not completed, by *due* | none |
 | Tasks (`inbox`) or a list | in that list, by *manual* | in that list, by *completion* |
@@ -258,22 +265,34 @@ field:
 | Create list | all four: `name` (trimmed; `Untitled list` if empty), `order` = key after the last list, `createdAt` = now, `deleted` = false |
 | Rename list | `name` (trimmed; ignored if empty) |
 | Delete list | `deleted` = true (its tasks are untouched) |
-| Create task | all ten fields (title trimmed; ignored if empty). `order` = key before the first open task in the list. `myDay` = today if created in My Day |
+| Create task | all eleven fields (title trimmed; ignored if empty). `order` = key before the first open task in the list. If created in My Day, `myDay` = today and `myDayOrder` as for adding to My Day; otherwise both null |
 | Edit task | only what changed among `title` (trimmed; ignored if empty), `note`, `dueDate` |
 | Move task to another list | `listId` and `order` (key before the first open task there) |
 | Complete / uncomplete | `completedAt` = now / null |
 | Star / unstar | `important` |
-| Add to / remove from My Day | `myDay` = today / null |
+| Add to My Day | `myDay` = today and `myDayOrder` = the key before that of the first open task in My Day (before none, if there is no such task or it has no key). Ignored if the task is in My Day already, so that it keeps its place |
+| Remove from My Day | `myDay` = null (`myDayOrder` is left). Ignored if the task is not in My Day |
 | Delete task | `deleted` = true |
 | Create step | all six, `order` = key after the last step |
 | Edit step | `title` (trimmed; ignored if empty) and/or `completed` |
 | Delete step | `deleted` = true |
 | Reorder | `order` of the moved item only, the key between its new neighbours |
+| Reorder in My Day | `myDayOrder` of the moved task only, the key between those of its new neighbours among the open tasks in My Day. Ignored if the task is not in My Day |
 
 **Reorder with equal neighbours.** If the new neighbours have equal keys
 (two devices generated the same key), there is no key between them. Instead,
 one commit renumbers every sibling, in the new order, with successive
 `keyBetween(previous, none)` starting from none.
+
+In My Day the same is done, with `myDayOrder`, for the open tasks in My Day;
+and also whenever one of them, other than the task being moved, has no
+`myDayOrder`.
+
+Because `myDayOrder` is written every time a task enters My Day, one left
+from an earlier day is never read. A device running a version from before
+the field existed adds tasks to My Day without it (or leaves an old one in
+place); those are arranged as best the rule above allows until the user
+moves something.
 
 New records are created with all their fields, so that every field has a
 stamp from the start.

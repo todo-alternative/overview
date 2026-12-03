@@ -9,8 +9,8 @@ A randomized simulation with a stolen device that misbehaves checks it (see
 "A device that does not go quietly"). The web app uses it (see "In the web
 app"). The exact formats and rules are in [formats](formats.md) section 13,
 with test vectors (`sync-s3-js/vectors/devices.json`). The Android app has
-its own port (see "On Android"); the app itself has not yet been used on a
-device. See "Order of work" near the end.
+its own port (see "On Android"); the app has been run on an emulator and
+synced there with the web app, but not yet used on a phone. See "Order of work" near the end.
 
 ## The problem
 
@@ -92,7 +92,7 @@ falls back to setting sync up afresh with a new recovery key, as now.
 **The rule for choosing algorithms:** the web app must do all of this with
 what browsers provide, without a cryptography library (decision 2). The
 native apps may use a library for cryptography where the platform lacks
-something, which qualifies decision 13.
+something, which qualifies decision 13. The iOS app may not: decision 20.
 
 All P-256, with HKDF-SHA-256 and AES-256-GCM as now. Under that rule Ed25519
 and X25519 would also be allowed, since current browsers have them and the
@@ -420,7 +420,10 @@ against an S3 server whose access keys the test changes:
 What it stores: the storage configuration under `sync.storage`, and the
 library's own state under `sync.device`, both in the replica's storage.
 
-Not done there yet: a QR code for the setup code; a way to correct the
+A setup code can be scanned as well as pasted: the web app shows it as a QR
+code too, and the Android app reads that with the camera (decision 19).
+
+Not done there yet: showing its own setup codes as QR codes; a way to correct the
 storage key in an old kit by hand when recovering after the key in it has
 been deleted (the user would need the updated kit); and a warning to devices
 resting on a removed device's word before they are dropped with it (the
