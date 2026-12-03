@@ -41,17 +41,17 @@ Consequences, accepted:
 - Anyone with an unused setup code, or the recovery kit, can read and change
   the tasks. A setup code stops being any use when the secret is next
   replaced; the recovery kit never does.
-- The storage details and the current secret are stored unencrypted in the
-  device's own app storage. A compromised device is compromised, until it is
-  removed.
+- In the browser, the storage details and the current secret are stored
+  unencrypted in the app's own storage (the Android app encrypts them under
+  a key in the Android Keystore, decision 18). Either way a compromised
+  device is compromised, until it is removed.
 - The storage credentials are shared by all devices, so after removing a
   device the user changes them at the provider. The app passes the new ones
   to the other devices.
 
 (Before December 2026 there was one secret for good, carried in a
 `todo-alternative-sync-1.…` setup code that was also the backup. Nothing is
-carried over from that; `sync-s3-js` still exports it until the Android port
-has moved.)
+carried over from that, and the code for it is gone.)
 
 ## Encryption
 

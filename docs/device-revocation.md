@@ -9,8 +9,8 @@ A randomized simulation with a stolen device that misbehaves checks it (see
 "A device that does not go quietly"). The web app uses it (see "In the web
 app"). The exact formats and rules are in [formats](formats.md) section 13,
 with test vectors (`sync-s3-js/vectors/devices.json`). The Android app has
-its own port (see "On Android"), which has not yet been run on a device. See
-"Order of work" near the end.
+its own port (see "On Android"); the app itself has not yet been used on a
+device. See "Order of work" near the end.
 
 ## The problem
 
@@ -387,16 +387,13 @@ keeps them. Both end when the old access key is deleted.
 
 ## Order of work
 
-Done: `sync-s3-js`, the web app, the formats and vectors, and the Android
-port.
+Done: `sync-s3-js`, the web app, the formats and vectors, the Android port
+(its Keystore code tested on an emulator in CI), and the removal of the old
+single-secret configuration and setup code from `sync-s3-js` and the Android
+`core`.
 
-Still to do:
-
-1. Run the Android app on a device, and sync it with the web app by hand.
-   First its on-device test (`KeystoreTest`): nothing that uses the Android
-   Keystore has run yet, as the JVM has none.
-2. `sync-s3-js` and the Android `core`: remove the old single-secret
-   configuration, which nothing uses now but its own test vectors.
+Still to do: run the Android app on a device, and sync it with the web app
+by hand.
 
 ## In the web app
 
