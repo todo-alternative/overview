@@ -1,6 +1,6 @@
 # Removing a device
 
-**Status: agreed (decision 16), built in `sync-s3-js` and the web app; not yet on Android.**
+**Status: agreed (decision 16), built in `sync-s3-js`, the web app and the Android app.**
 The library has all of it, tested: the keys (`keys.js`), the records
 (`epochs.js`), the layer that follows the secret as it changes
 (`device-sync.js`) with set-up, joining, removal, recovery and passing on new
@@ -8,13 +8,9 @@ storage credentials, and setup codes and recovery kits as text (`config.js`).
 A randomized simulation with a stolen device that misbehaves checks it (see
 "A device that does not go quietly"). The web app uses it (see "In the web
 app"). The exact formats and rules are in [formats](formats.md) section 13,
-with test vectors (`sync-s3-js/vectors/devices.json`). Not yet built: the
-Android port. See "Order of work" at the end.
-
-Until the web app has moved over, [sync and encryption](sync.md) and
-[formats](formats.md) describe what users run. The formats here are in the
-code but not yet a contract: they go into `formats.md`, with vectors, when
-they are complete.
+with test vectors (`sync-s3-js/vectors/devices.json`). The Android app has
+its own port (see "On Android"), which has not yet been run on a device. See
+"Order of work" near the end.
 
 ## The problem
 
@@ -391,19 +387,16 @@ keeps them. Both end when the old access key is deleted.
 
 ## Order of work
 
-Done, in `sync-s3-js`: keys, epoch records, invitations and device entries,
-the new round step, set-up, joining, removal and recovery, passing on new
-storage credentials, setup codes and recovery kits as text, treating an
-unknown version byte as junk, and the repairs and simulation described under
-"A device that does not go quietly".
+Done: `sync-s3-js`, the web app, the formats and vectors, and the Android
+port.
 
 Still to do:
 
-1. The Android port, from [formats](formats.md) section 13 and
-   `vectors/devices.json`, starting with the engine's cursor change
-   (section 8.4).
-2. `sync-s3-js`: removing the old single-secret configuration once Android
-   no longer uses it. `sync.md` still describes the single secret in places.
+1. Run the Android app on a device, and sync it with the web app by hand.
+   First its on-device test (`KeystoreTest`): nothing that uses the Android
+   Keystore has run yet, as the JVM has none.
+2. `sync-s3-js` and the Android `core`: remove the old single-secret
+   configuration, which nothing uses now but its own test vectors.
 
 ## In the web app
 
@@ -435,3 +428,27 @@ storage key in an old kit by hand when recovering after the key in it has
 been deleted (the user would need the updated kit); and a warning to devices
 resting on a removed device's word before they are dropped with it (the
 library refuses with a message, and the user unticks them).
+
+## On Android
+
+`android-app/core` ports `keys.js`, `epochs.js` and `device-sync.js` to
+Kotlin (`Keys.kt`, `Epochs.kt`, `DeviceSync.kt`), and the engine's cursor
+change. The app's Your data screen has the same flows as the web app's
+dialog.
+
+- It reads every case in `devices.json`.
+- **`CrossDeviceTest` is the evidence that the two implementations agree in
+  both directions.** A Kotlin device and JavaScript devices, through a real
+  S3 server: each sets up and the other joins with its setup code; each
+  removes a device with a recovery kit the other made; a JavaScript device
+  recovers with the kit alone into what Kotlin wrote; and JavaScript takes
+  up storage credentials Kotlin passed on.
+- A device's private keys are in the Android Keystore and cannot be read
+  out, as in the browser; and the secret, the storage credentials and the
+  rest of what the device keeps are stored encrypted under a Keystore key,
+  which the browser does not do (decision 18). This needs Android 12.
+- The recovery kit is offered to the system's share sheet as well as the
+  clipboard.
+- Not ported: the randomized simulation. The Kotlin code follows the
+  JavaScript line for line, and is tested by the vectors, its own end-to-end
+  test (`DeviceSyncTest`) and the cross tests.
