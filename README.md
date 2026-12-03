@@ -18,7 +18,7 @@ test it.
 | [`store-js`](../store-js) | The data layer: mergeable records, storage backends, and the task/list/step model. Plain JavaScript, no dependencies, runs in browsers and Node. | Working, tested |
 | [`web-app`](../web-app) | The web app: a static single-page app, installable and usable offline. Uses `store-js` and `sync-s3-js`. | First version working, tested |
 | [`sync-s3-js`](../sync-s3-js) | Sync between a user's devices through S3-compatible object storage, encrypted on the device. Plain JavaScript, no dependencies. | Working, tested against SeaweedFS; not yet tried against AWS S3 or another hosted service |
-| [`android-app`](../android-app) | The Android app, in Kotlin, with its own port of the store and sync code. | Store and sync ported, passing every test vector and syncing with the JavaScript code in tests, device removal included; tasks kept in SQLite, with the main screens, sync set-up and automatic sync. Not yet run on a device |
+| [`android-app`](../android-app) | The Android app, in Kotlin, with its own port of the store and sync code. | Store and sync ported, passing every test vector and syncing with the JavaScript code in tests, device removal included; tasks kept in SQLite, with the main screens, sync set-up (a setup code can be scanned from the web app as a QR code) and automatic sync. Run on an emulator, syncing with the web app; not yet used on a phone |
 
 All of them are expected to be checked out side by side in one directory.
 

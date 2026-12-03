@@ -55,7 +55,7 @@ merged; fields with unusable values are read as defaults rather than trusted.
 | Type | Fields |
 | --- | --- |
 | `list` | `name`, `order`, `createdAt`, `deleted` |
-| `task` | `listId`, `title`, `note`, `important`, `completedAt`, `myDay`, `dueDate`, `order`, `createdAt`, `deleted`, and on some imported tasks `imported` |
+| `task` | `listId`, `title`, `note`, `important`, `completedAt`, `myDay`, `myDayOrder`, `dueDate`, `order`, `createdAt`, `deleted`, and on some imported tasks `imported` |
 | `step` | `taskId`, `title`, `completed`, `order`, `createdAt`, `deleted` |
 
 Points that are not obvious:
@@ -66,6 +66,11 @@ Points that are not obvious:
 - **`myDay` is a date**, the day the task was added to My Day, and the task is
   in My Day only while that is today. Nothing has to run at midnight, and
   devices cannot disagree about whether a reset has happened.
+- **My Day has an order of its own**, `myDayOrder`, apart from each task's
+  place in its list: it is the user's agenda for the day, arranged by hand,
+  and arranging it must not shuffle the lists the tasks came from. A task
+  goes to the top when it is added to My Day and gets a new key each time,
+  so nothing has to clear the keys overnight either.
 - **`dueDate` is a calendar date** (`'2026-12-03'`) with no time or zone. Due
   on the 3rd means the 3rd wherever the user is.
 - **`completedAt` is a time** (ms) or null, so completed tasks can be listed
@@ -87,7 +92,7 @@ The built-in views are computed, not stored:
 
 | View | Contents |
 | --- | --- |
-| My Day | tasks whose `myDay` is today; open, then completed |
+| My Day | tasks whose `myDay` is today; open as the user arranged them, then completed |
 | Important | open tasks with `important` |
 | Planned | open tasks with a `dueDate`, by date; the app groups them as Earlier, Today, Tomorrow, Later |
 | Tasks, or a list | open tasks in manual order, then completed, most recent first |
