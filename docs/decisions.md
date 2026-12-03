@@ -267,3 +267,33 @@ app then limits where they work:
   a device about to be removed could overwrite another device's entry with
   its own keys and be handed the next secret. The cost is that a device
   invited by a device that is not kept is dropped too, and is added again.
+
+## 18. On Android, the Keystore holds what a device keeps for sync
+
+*December 2026.* The Android app needs Android 12 or later (API 31; it was 8),
+and keeps what sync needs on the device in the Android Keystore:
+
+- **The device's own two private keys** (decision 16) are made inside the
+  Keystore and cannot be read out, as a browser's are. Key agreement in the
+  Keystore starts with Android 12, which is why the minimum moves.
+- **Everything else the device stores for sync** (the vault's secret, the
+  storage credentials, the storage configuration) is encrypted under an AES
+  key that is also in the Keystore.
+
+So a copy of the app's storage is no use without the device itself. Before
+this the private keys were PKCS #8 text beside the tasks.
+
+- **Why raise the minimum:** Android 12 is five years old and itself out of
+  security support; there are no Android users yet to leave behind.
+- **Not required: unlocking the screen.** Sync runs in the background, so the
+  keys are usable whenever the app runs. This protects what is stored, not a
+  device whose thief can open the app: that is what removing a device is for.
+- **Not promised: secure hardware.** On a device that came with Android 12 or
+  later the keys are in its secure hardware. On one upgraded from an older
+  version the system may do the key agreement in software; the keys still
+  cannot be read out by the app.
+- **Tasks themselves are not encrypted on the device**, here or in the
+  browser. That is left to the device's own storage encryption.
+- The store and sync code stay a plain JVM module: it takes the place keys
+  are kept, and what closes the rest, as interfaces, and defaults to keeping
+  them in the clear, which is what its tests and vectors use.
