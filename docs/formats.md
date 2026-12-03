@@ -341,6 +341,9 @@ https:// or http://", not "not a web address".
 todo-alternative-sync-1.<base64url of the UTF-8 JSON of the normalised configuration>
 ```
 
+(This is the older kind of setup code, with one secret for good. Apps that
+remove devices use the codes of section 13.8 and refuse this one.)
+
 Encoders write the JSON keys in the order above, with no whitespace, so that
 every implementation produces the same code. Decoders: remove all whitespace
 from the input (codes get wrapped when pasted); if it starts with
@@ -492,6 +495,9 @@ records; and data written by a newer schema version is refused, not read.
 
 ## 12. Test vectors
 
+(Section 13, after this one, was added later and keeps its number so that
+references to sections 1 to 12 stay good.)
+
 Generated from the JavaScript code by `tools/make-vectors.mjs` in each library
 repository (`npm run vectors`), and checked there by `test/vectors.test.mjs`,
 which fails if the files no longer match the code. Each file begins with an
@@ -511,6 +517,18 @@ reproduce every output.
 | `sync-s3-js/vectors/s3-requests.json` | Section 9: exact HTTP requests, signatures included, and how responses are read |
 | `sync-s3-js/vectors/bucket.json` | Section 8: a bucket left by real devices (with a compaction, a newer-format object, a damaged object and names to ignore), and the records and sync state a new device must reach in two rounds |
 | `sync-s3-js/vectors/compaction.json` | Section 8.5: a device compacting, and what remains |
+| `sync-s3-js/vectors/devices.json` | Section 13: signatures, wrapped secrets, epoch records, device entries and which devices they admit, storage-credential objects, setup codes and recovery kits, and what a device makes of the records it finds in a round. **Read-only: see below** |
+
+**`devices.json` goes one way.** Key pairs, signatures and wrapped secrets
+are random, so it cannot be regenerated the same and a port cannot reproduce
+its bytes. It holds things the JavaScript code made, with the keys used, and
+what must be read from each; `tools/make-device-vectors.mjs --check` (and
+`test/device-vectors.test.mjs`) check that the code still reads them so. That
+a port *writes* these correctly is shown only by the JavaScript code reading
+what it wrote: sign, wrap and seal in the port's own tests and read back, and
+rely on the cross-implementation sync test for the rest. Not covered at all:
+the operations of sections 13.6 and 13.7 beyond the round's first three
+steps.
 
 What they do not cover, and the port's own tests or the cross-implementation
 sync test must: crash safety and the order of steps within a round (section
@@ -520,3 +538,316 @@ sync test must: crash safety and the order of steps within a round (section
 vector is a change to this contract. Regenerate the vectors, update this
 document, and change every port to match before releasing any of them: a
 device running an old port would disagree with the rest without noticing.
+
+## 13. Devices that come and go
+
+How a vault's secret is replaced so that a device can be removed. The reasons
+are in [removing a device](device-revocation.md); the code is `keys.js`,
+`epochs.js` and `device-sync.js` in `sync-s3-js`. An app using this scheme
+does not use the single-secret configuration and setup code of section 7,
+only its storage fields.
+
+### 13.1 Keys, signatures and wrapped secrets
+
+Everything is on the curve P-256.
+
+- **A public key** is the 65-byte uncompressed point (`0x04 | X | Y`), written
+  in base64url.
+- **A private key**, where one is written down (the recovery signing key, an
+  invitation's one-off key), is PKCS #8 DER in base64url. A device's own
+  private keys are never written anywhere; keep them where the platform can
+  use them but not export them, if it offers that.
+- **A signature** is ECDSA with SHA-256, as 64 bytes `r | s` (each 32 bytes,
+  big-endian; IEEE P1363). **Not DER**, which is what Java and Apple
+  platforms produce and expect by default: convert. Verifying anything
+  malformed (wrong length, a point not on the curve) gives false, not an
+  error.
+- **What is signed** is always the UTF-8 bytes of `<what>\n<name>\n` followed
+  by the bytes in question, exactly as stored:
+
+  | `<what>` | `<name>` | bytes | signed by |
+  | --- | --- | --- | --- |
+  | `epoch` | the epoch record's name | the record's JSON | the recovery key |
+  | `invite` | the epoch record's name | the 65 bytes of a one-off public key | the inviting device's signing key |
+  | `entry` | the device entry's name | the entry's body | that one-off key |
+
+- **The root id** is the first 16 bytes of SHA-256 of the recovery public
+  key's 65 bytes, as 32 lower-case hex digits.
+- **A secret wrapped to a device** (125 bytes, in base64url):
+
+  ```
+  one-off public key (65) | nonce (12) | ciphertext and tag (48)
+  ```
+
+  Make a one-off ECDH key pair. The shared value is the ECDH result with the
+  device's agreement public key (the X coordinate, 32 bytes). The wrapping
+  key is HKDF-SHA-256 of it, 32 bytes, salt as in section 6, info the UTF-8
+  bytes of `secret-wrap` followed by the one-off public key (65 bytes) and
+  the device's public key (65 bytes). Encrypt the 32 secret bytes with
+  AES-256-GCM, a random nonce, and as additional data the UTF-8 bytes of the
+  **context**, `<epoch record's name>/<device id>`.
+- **A secret wrapped to the recovery key** (60 bytes, in base64url) is
+  `nonce (12) | ciphertext and tag (48)`, with wrapping key HKDF-SHA-256 of
+  the 32 bytes of the unlock secret, same salt, info `recovery-wrap`, and
+  context `<epoch record's name>/recovery`.
+
+### 13.2 Layout
+
+Beside the vaults of section 8.1, under the same folder:
+
+```
+<root id>/epochs/<tail>                    an epoch record
+<root id>/devices/<tail>/<device id>       a device entry
+<root id>/storage/<tail>/<number>          new storage credentials
+```
+
+`<tail>` is the epoch's number as 10 decimal digits, `-`, and 16 lower-case
+hex digits chosen at random (`^\d{10}-[0-9a-f]{16}$`). Tails are compared as
+strings: a greater tail is a newer epoch, and of two with the same number the
+greater wins. `<number>` is 10 decimal digits from `0000000001`. Names that do
+not match are ignored. The vault of an epoch is the vault (section 6) of that
+epoch's secret.
+
+### 13.3 Epoch records
+
+```
+'T' 'D' 'E' | signature (64 bytes) | JSON
+```
+
+```json
+{ "v": 1, "epoch": 2, "format": 1,
+  "devices": { "<device id>": { "agree": "…", "sign": "…", "secret": "…" } },
+  "recovery": "…", "info": "…" }
+```
+
+`epoch` is the number in the tail. `format` is the version of the vault's
+objects (section 8.2). Each device has its two public keys and the epoch's
+secret wrapped to it; `recovery` is the secret wrapped to the recovery key.
+`info` is base64url of a sealed object (section 6) under the object key of
+the epoch's secret, with name `<record's name>/info`, holding the JSON
+`{ "<device id>": { "name": "…", "addedAt": <ms> } }`. If `info` cannot be
+opened the names are simply unknown.
+
+Reading, in this order:
+
+1. The tail does not match, the bytes are shorter than 67, do not start with
+   `TDE`, or the signature does not verify under the pinned recovery public
+   key for this name: **not a record**. Ignore it, as if it were not there.
+2. The JSON does not parse to an object, `v` is not 1, `epoch` is not the
+   tail's number, `format` is not 1, `devices` is not an object, `recovery`
+   or `info` is not a non-empty string, or any device's id does not match
+   `^[0-9a-f-]{36}$` or lacks a non-empty string `agree`, `sign` or `secret`:
+   **genuine but not understood**. The device stops and tells the user to
+   update the app.
+3. Otherwise it is understood.
+
+There is deliberately no version outside the signature.
+
+### 13.4 Invitations and device entries
+
+**An invitation** is `{ invitedBy, signingKey, publicKey, signature }`: the
+inviting device's id, a one-off signing key pair made for it, and the
+inviter's signature (section 13.1, `invite`) over the public half, for the
+epoch current when it was made. It travels in a setup code and is stored
+nowhere.
+
+**A device entry** is a sealed object (section 6) under the object key of the
+epoch's secret, with its own name (from `<root id>/`) as the name, holding
+
+```json
+{ "body": "<base64url of the body's JSON bytes>", "signature": "<base64url>" }
+```
+
+where the body is
+
+```json
+{ "id": "…", "name": "…", "addedAt": 0, "agree": "…", "sign": "…",
+  "invitedBy": "…", "inviteKey": "…", "inviteSignature": "…" }
+```
+
+and the signature is by the invitation's one-off key (section 13.1, `entry`)
+over the body's bytes as they are in `body`, not re-encoded.
+
+An entry is **sound** if it opens, both layers parse to objects, `id` is the
+device id in its name, `invitedBy` matches `^[0-9a-f-]{36}$`, `agree`, `sign`,
+`inviteKey` and `inviteSignature` are non-empty strings, and the signature
+verifies under `inviteKey`. Anything else is ignored.
+
+**Which devices belong**, given an understood record and the sound entries of
+its epoch:
+
+1. Every device in the record, in the record's order, **listed**, with names
+   and dates from `info` (name `""` and date null if unknown).
+2. Set aside entries whose id is in the record. Then repeatedly go through
+   the remaining entries in order: one whose `invitedBy` is a device already
+   known, and whose `inviteSignature` verifies under that device's `sign` key
+   for this epoch's record name, is added, with `via` = its inviter followed
+   by the inviter's `via`. One whose inviter is known but whose invitation
+   does not verify is dropped. Stop when a pass adds nothing.
+
+Entries are listed from `<root id>/devices/<tail>/` in key order.
+
+### 13.5 What a device keeps, and a round
+
+Beside the engine's state (section 8.3, per vault), one value:
+
+- `rootId`, `recoveryPublicKey`, `name`, and its two key pairs;
+- `epoch`: the tail, the secret, and **the record's bytes**;
+- `entry`: the bytes of its own entry, if it joined this epoch by invitation;
+- `removed`: the tail of the epoch that left it out, if one has;
+- for storage credentials (section 13.7): `credentials`, `credentialsFor`,
+  `credentialsSeen`, `superseded`, `passedOn`.
+
+Everything in this section runs under the lock that rounds run under
+(section 8.4).
+
+**A round.** If not set up, or `removed` is set, fail with that reason
+without touching the storage. Otherwise:
+
+1. List everything under `<root id>/`.
+2. For each epoch tail greater than the current one, greatest first: fetch
+   and read it (section 13.3). Not a record: try the next. Not understood:
+   fail with `update`. Understood: **take it up** and go to step 6.
+3. If the current epoch's record is not in the listing, put it back from the
+   kept bytes. Likewise this device's entry, if it has one.
+4. Storage credentials (section 13.7): take up new ones, or put back the
+   last.
+5. If credentials were superseded, try them (section 13.7).
+6. Run the engine's round (section 8.4) on the current epoch's vault, with
+   one difference from section 8.2: an envelope version other than 1 is
+   *unreadable*, not *newer*. (Anyone with the storage credentials can write
+   one; the signed `format` is what says the vault is newer.) A batch whose
+   `v` is not 1 is still *newer*.
+
+**Taking up a record.** If this device is in it with exactly its own two
+public keys and the secret wrapped to it unwraps: the epoch becomes that
+record's (tail, secret, bytes), `entry` is cleared, and the state is saved.
+Otherwise set `removed` to the tail, save, and fail with `removed`.
+
+Failures have a reason: `not-set-up`, `removed`, `update`, `setup` (a setup
+code is no longer good), `recovery` (wrong recovery key, or nothing there
+goes with it), `devices` (the choice of devices to keep cannot be honoured).
+
+### 13.6 Operations
+
+**Set up.** Make a recovery key (a signing key pair and 32 random bytes, the
+unlock secret), device keys, a secret, and the record of epoch 1 listing this
+device. Save the state, then put the record. Return the recovery key to be
+shown; do not keep it.
+
+**Invite.** Make an invitation (section 13.4). What the other device needs is
+the recovery public key, the current tail and secret, and the invitation.
+
+**Join.** Fetch the record the setup names and read it under the setup's
+recovery public key. Not a record: fail with `setup`. Not understood:
+`update`. Then:
+
+- If this device already has state for the same root id, and either the
+  record lists it with its own keys and the secret unwraps, or it has an
+  entry of its own in this same epoch and is not removed: keep its keys and
+  place. In the first case take the record up as in a round. Clear
+  `credentials`, `credentialsSeen`, `superseded` and `passedOn`, and save.
+- Otherwise make new device keys and an entry signed with the invitation's
+  key, save the state (epoch from the setup, the entry), then put the record
+  and the entry.
+
+**Replace the secret** (removal, and recovery), with the recovery key and the
+ids of the devices to keep:
+
+1. Check the key pair signs and verifies. List the epochs under its root id
+   and take the newest that is a record. If this device has state for the
+   same root id and the storage has no record at least as new as its own,
+   use its own kept record. None at all: fail with `recovery`. Not
+   understood: `update`. Unwrap the secret with the unlock secret; failure:
+   `recovery`.
+2. Work out which devices belong (section 13.4). Each device to keep must be
+   among them (`devices` if not), and every device in its `via`, other than
+   this one, must be kept too (`devices` if not).
+3. Run the engine on the old vault until a round reports it read everything,
+   at most three times.
+4. This device keeps its keys if it has state for the same root id and is
+   among the devices with those keys; otherwise it makes new ones. The new
+   record has number + 1 and a new random tail and secret, and lists this
+   device first, then the kept ones in the order given. Save the state
+   (keeping the storage-credential fields), then put the record.
+5. Run the engine on the new vault. A vault this device has not synced with
+   before is a new target (section 8.3), so everything it holds is uploaded.
+6. Only if step 3 read everything: delete the old vault, the old epoch's
+   `devices/` and `storage/` objects, and every older epoch record.
+
+**Leave.** Delete the state. Nothing in the storage changes.
+
+### 13.7 Storage credentials
+
+New credentials are passed on as sealed objects (section 6) under the object
+key of the epoch's secret, named `<root id>/storage/<tail>/<number>` (from
+the root id, as for entries), holding
+
+```json
+{ "accessKeyId": "…", "secretAccessKey": "…" }
+{ "accessKeyId": "…", "secretAccessKey": "…", "republish": true }
+```
+
+`credentials` in the state, when set, are used in place of the ones the
+device was configured with, but only while `credentialsFor` equals the
+configured ones (as the JSON text of `{accessKeyId, secretAccessKey}`). If
+the device has since been configured with others, `credentials` and
+`superseded` are dropped.
+
+**Changing them.** List under the root id with the new credentials, to prove
+they work. Then **pass on**: write an object numbered one more than the
+greatest of `credentialsSeen` and those listed, using the credentials still
+in use; add the previous credentials to `superseded` if they differ; set
+`credentials`, `credentialsFor`, `credentialsSeen` and `passedOn` (the number
+and bytes written); save; use the new ones.
+
+**In a round (step 4).** Let *n* be the greatest number listed for the
+current epoch.
+
+- *n* not greater than `credentialsSeen`: if `passedOn` has that number and
+  its object is not in the listing, put it back. Done.
+- Otherwise fetch and open object *n*. If it does not hold two non-empty
+  strings, ignore it. If its credentials differ from those in use, list with
+  them: refused (401 or 403) means ignore them; any other failure ends the
+  round. If accepted: add the previous credentials to `superseded` (when
+  they differ), set `credentials`, `credentialsFor` and `passedOn`; and if
+  it says `republish`, clear `superseded` and **reassert** (below). In every
+  case set `credentialsSeen` to *n* and save.
+
+**In a round (step 5).** List with each of `superseded`. Those refused (401
+or 403) are dropped; any other failure ends the round. When the last is
+dropped, whoever else held them is shut out: **reassert**, then pass on the
+credentials in use with `republish: true`.
+
+**Reassert:** queue every record this device holds for upload again, and put
+the current epoch's record and this device's own entry, whether or not they
+are listed.
+
+### 13.8 Setup codes and recovery kits
+
+```
+todo-alternative-sync-2.<base64url of UTF-8 JSON>
+todo-alternative-recovery-1.<base64url of UTF-8 JSON>
+```
+
+```json
+{ "storage": { … }, "recoveryPublicKey": "…", "epoch": "<tail>", "secret": "…",
+  "invite": { "invitedBy": "…", "signingKey": "…", "publicKey": "…", "signature": "…" } }
+{ "storage": { … }, "recovery": { "signingKey": "…", "publicKey": "…", "unlock": "…" } }
+```
+
+`storage` is the first seven fields of section 7, normalised the same way
+and written in that order. Encoders write the keys in the order shown with no
+whitespace. Decoders remove all whitespace from the input first, then:
+
+- A setup code: text starting `todo-alternative-recovery-1.` is a recovery
+  kit, said so; `todo-alternative-sync-1.` is from an older version;
+  `todo-alternative-sync-<digits>.` otherwise is from a newer one; anything
+  else is not a setup code. Every field shown must be a non-empty string and
+  `secret` a valid secret, or the code is "incomplete or damaged"; then the
+  storage is normalised, with its own messages.
+- A recovery kit: text starting `todo-alternative-sync-<digits>.` is a setup
+  code, said so; `todo-alternative-recovery-<digits>.` other than `-1.` is
+  from a newer version; anything else is not a recovery kit; then as above.
+
+The vectors hold the exact messages.
