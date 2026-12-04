@@ -368,6 +368,11 @@ What follows:
   supply on iOS is to be avoided, not accommodated.
 - **Code that is not cryptography is not covered:** base64url, the signature
   and key encodings, and the like are written in the app as on Android.
+- **Tests off Apple's platforms may use swift-crypto.** The port's tests
+  also run on Linux, which has no CryptoKit. There, and only there, the
+  package depends on Apple's swift-crypto, which has the same API. It is not
+  part of anything built for an Apple platform, where the package has no
+  dependencies; `ios-app`'s CI checks that.
 - With only platform encryption, the app's `Info.plist` can set
   `ITSAppUsesNonExemptEncryption` to say so, and App Store Connect then does
   not ask at each upload. Which value is right is to be settled against

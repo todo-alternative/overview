@@ -108,7 +108,7 @@ What this means in practice:
   server, including crash points, compaction and random multi-device runs.
 - `web-app`: unit tests for the small pure modules and the no-build checks, and
   Playwright tests that drive the real page in Chromium (adding and editing,
-  drag and drop, phone layout, two tabs, backup round trip, offline, and two
+  drag and drop by mouse and by touch, phone layout, two tabs, backup round trip, offline, and two
   browser profiles syncing through the stand-in S3 server).
 - The page exposes `window.__todo` (the store) for the browser tests.
 - `android-app`: the port of the core against every test vector, and against a
