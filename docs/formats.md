@@ -171,12 +171,16 @@ midpoint(a, b):            # a: lower digits ("" = 0); b: upper digits, or none 
 | Type | Fields as written |
 | --- | --- |
 | `list` | `name` (string), `order` (key), `createdAt` (ms), `deleted` (bool) |
-| `task` | `listId` (string), `title` (string), `note` (string), `important` (bool), `completedAt` (ms or null), `myDay` (date or null), `myDayOrder` (key or null), `dueDate` (date or null), `order` (key), `createdAt` (ms), `deleted` (bool); and on some imported tasks `imported` (object) |
+| `task` | `listId` (string), `title` (string), `note` (string), `important` (bool), `completedAt` (ms or null), `myDay` (date or null), `myDayOrder` (key or null), `dueDate` (date or null), `reminder` (ms or null), `order` (key), `createdAt` (ms), `deleted` (bool); and on some imported tasks `imported` (object) |
 | `step` | `taskId` (string), `title` (string), `completed` (bool), `order` (key), `createdAt` (ms), `deleted` (bool) |
 
 `myDayOrder` is the task's place in My Day, which the user arranges
 separately from its place in its list. Tasks written before it existed
 (December 2026) do not have the field.
+
+`reminder` is the moment the user asked to be reminded of the task: an
+instant, in ms since the Unix epoch, with no time zone (section 5.6). Tasks
+written before it existed (December 2026) do not have the field.
 
 A *date* is `YYYY-MM-DD`, a calendar date with no time zone, and must be a
 real date (`2026-02-30` is not). "Today" is the device's local date.
@@ -198,6 +202,7 @@ synced as it is):
 | `dueDate` | the value if a valid date, else absent |
 | `myDay` | the task is in My Day exactly when the value equals today's date as a string |
 | `myDayOrder` | the value if a valid order key, else absent |
+| `reminder` | the value if a finite number, else absent (0, negative numbers and fractions are times like any other) |
 
 ### 5.3 What is visible
 
@@ -265,13 +270,14 @@ field:
 | Create list | all four: `name` (trimmed; `Untitled list` if empty), `order` = key after the last list, `createdAt` = now, `deleted` = false |
 | Rename list | `name` (trimmed; ignored if empty) |
 | Delete list | `deleted` = true (its tasks are untouched) |
-| Create task | all eleven fields (title trimmed; ignored if empty). `order` = key before the first open task in the list. If created in My Day, `myDay` = today and `myDayOrder` as for adding to My Day; otherwise both null |
+| Create task | all twelve fields (title trimmed; ignored if empty). `reminder` = the time given, or null. `order` = key before the first open task in the list. If created in My Day, `myDay` = today and `myDayOrder` as for adding to My Day; otherwise both null |
 | Edit task | only what changed among `title` (trimmed; ignored if empty), `note`, `dueDate` |
 | Move task to another list | `listId` and `order` (key before the first open task there) |
 | Complete / uncomplete | `completedAt` = now / null |
 | Star / unstar | `important` |
 | Add to My Day | `myDay` = today and `myDayOrder` = the key before that of the first open task in My Day (before none, if there is no such task or it has no key). Ignored if the task is in My Day already, so that it keeps its place |
 | Remove from My Day | `myDay` = null (`myDayOrder` is left). Ignored if the task is not in My Day |
+| Set / clear reminder | `reminder` = the time (ms) / null. A time that has already passed is written like any other. Ignored if the task is not visible |
 | Delete task | `deleted` = true |
 | Create step | all six, `order` = key after the last step |
 | Edit step | `title` (trimmed; ignored if empty) and/or `completed` |
@@ -296,6 +302,39 @@ moves something.
 
 New records are created with all their fields, so that every field has a
 stamp from the start.
+
+### 5.6 Reminders
+
+`reminder` is written only by the user's own actions (section 5.5): setting,
+moving or clearing it, and snoozing, which is setting it to a later time.
+**No implementation writes it for any other reason.** In particular nothing
+is written when a reminder's time comes, when it has been shown, or when its
+task is completed, reopened or deleted.
+
+The tasks *with a reminder* are the visible tasks that are not completed and
+whose `reminder` is present, sorted by `reminder` ascending, then *newest*.
+A reminder is *to come* while its task is in that list and `reminder` is
+after now. An implementation that notifies does so for reminders to come, at
+their time, and for nothing else; so:
+
+- completing or deleting a task (or its list) cancels its reminder, on every
+  device, once the change has synced, without touching the field;
+- a task reopened before its reminder's time is reminded of, and one
+  reopened after it is not;
+- each device that notifies does so on its own. The same reminder appears
+  on every such device, and dismissing it on one does nothing on another
+  (completing the task, or snoozing, does: those are writes).
+
+A device may show a reminder late if it was off or had not yet synced at the
+time; how late is still worth showing is its own affair. Which devices
+notify is not part of this contract: the web app shows and sets reminders
+and does not notify.
+
+**Imported from Microsoft To Do**: a task whose `reminder.reminder_type` is
+`TimeBased` and whose `reminder.reminder_date.date_time` (UTC, without
+saying so) is after the moment of the import is created with that time as
+its `reminder`. Otherwise `reminder` is null. The original is kept in
+`imported.reminder` either way.
 
 ## 6. Encryption
 
@@ -521,7 +560,7 @@ reproduce every output.
 | `store-js/vectors/order.json` | Section 4: `keyBetween` (300 cases), errors, long insertion runs, validity, sorting |
 | `store-js/vectors/records.json` | Section 1: record validity and merging |
 | `store-js/vectors/dates.json` | Section 5.1: date validity and arithmetic, Planned groups |
-| `store-js/vectors/model.json` | Sections 5.2 to 5.4: one set of records full of awkward values, and every view, count, search, suggestion group and read value it gives |
+| `store-js/vectors/model.json` | Sections 5.2 to 5.4 and 5.6: one set of records full of awkward values, and every view, count, search, suggestion group, read value and the list of tasks with a reminder that it gives |
 | `store-js/vectors/actions.json` | Section 5.5: sequences of user actions and every record they change |
 | `sync-s3-js/vectors/crypto.json` | Section 6: derivation, sealing with given nonces, opening and its failures, secrets, base64url |
 | `sync-s3-js/vectors/storage.json` | Section 7: normalising storage configurations |

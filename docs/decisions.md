@@ -380,3 +380,53 @@ What follows:
 
 Android is unchanged: Google Play makes no such distinction, and the Android
 app already uses only the platform's cryptography.
+
+## 21. A reminder is one time on the task, written only by the user
+
+*December 2026. Takes reminders off decision 7's "later" list.* A task can
+have a reminder, as Microsoft To Do's "Remind me": a time, apart from its due
+date, when the user is notified. The exact rules are in
+[formats](formats.md) section 5.6.
+
+- **The field is `reminder` on `task`: a time in ms, or null.** An instant,
+  not a date and time without a zone: a reminder set for 15:00 comes at that
+  moment wherever the device is by then. (`dueDate` is the opposite, a
+  calendar date with no zone.)
+- **Only the user writes it.** Nothing is written when the time comes or
+  when the notification has been shown; the field stays as it was, and every
+  app can see that it has passed. So there is no write at the moment it
+  fires, when several devices would all be making it, and nothing for them
+  to disagree about. Considered and rejected: clearing the field once shown
+  (a device that was off would never show it, and a snooze on one device
+  could be undone by another's clearing).
+- **A reminder counts only while its task is open and not deleted.**
+  Completing a task cancels its reminder by that rule, without touching the
+  field. It follows that a task reopened before the time is reminded of
+  after all, and one reopened after it is not. That seemed right: the user
+  asked to be reminded of this task at that time, and it is to do again.
+- **Snoozing is setting a later time**, an ordinary write by the user, so it
+  reaches the other devices like any edit.
+- **Each device that notifies does so on its own.** A user with two phones
+  sees the reminder on both, as with Microsoft's apps. Nothing is synced
+  about a notification having been shown or dismissed; completing the task
+  or snoozing it from one device's notification is a write, and so quiets
+  the others once they sync.
+- **The phone apps notify; the web app does not.** It sets and shows
+  reminders, and says where they are set that the phone apps deliver them.
+  Browser notifications are unreliable once the tab is closed, and widely
+  blocked; a reminder that sometimes does not come is worse than none.
+- **Import from Microsoft To Do** takes a reminder at a time
+  (`reminder_type: 'TimeBased'`) that is still to come as the task's
+  reminder. One that has passed is not revived, and other kinds are not
+  understood; all are still kept as Microsoft stored them in `imported`.
+  As with everything else in the importer, this happens when a task is
+  first imported: tasks imported before reminders existed are not changed
+  by importing again.
+- **Creating a task writes the field** (null if there is none), like every
+  other field, so the test vectors for creating tasks all changed; the ports
+  follow.
+
+Separate from this, and needing nothing in the data model: the phone apps'
+optional daily notification of tasks due that day
+([android-app issue 10](https://github.com/todo-alternative/android-app/issues/10)).
+It is a preference of each device, off unless asked for.

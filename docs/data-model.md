@@ -55,7 +55,7 @@ merged; fields with unusable values are read as defaults rather than trusted.
 | Type | Fields |
 | --- | --- |
 | `list` | `name`, `order`, `createdAt`, `deleted` |
-| `task` | `listId`, `title`, `note`, `important`, `completedAt`, `myDay`, `myDayOrder`, `dueDate`, `order`, `createdAt`, `deleted`, and on some imported tasks `imported` |
+| `task` | `listId`, `title`, `note`, `important`, `completedAt`, `myDay`, `myDayOrder`, `dueDate`, `reminder`, `order`, `createdAt`, `deleted`, and on some imported tasks `imported` |
 | `step` | `taskId`, `title`, `completed`, `order`, `createdAt`, `deleted` |
 
 Points that are not obvious:
@@ -75,13 +75,24 @@ Points that are not obvious:
   on the 3rd means the 3rd wherever the user is.
 - **`completedAt` is a time** (ms) or null, so completed tasks can be listed
   most recent first.
+- **`reminder` is a time** (ms) or null: the moment the user asked to be
+  reminded of the task ("Remind me"). It is an instant, the opposite of
+  `dueDate`: a reminder set for 15:00 comes at that moment, not at 15:00 in
+  whatever zone the device is in later. **Only the user writes it.** Nothing
+  is written when its time comes, or when the task is completed: a reminder
+  simply counts only while its task is open and its time is still to come.
+  So devices have nothing to disagree about at the moment it fires, and a
+  task reopened before the time is still reminded of. Snoozing is the user
+  setting a later time. See [decision 21](decisions.md).
 - **`order` is a fractional key** (`order.js`): a string that sorts between its
   neighbours' keys. Reordering writes one field of one record. Two devices
   can produce the same key independently, so ties are broken by id, and the
   store renumbers if asked to insert between two equal keys.
 - **`imported`** is set on tasks brought from another app that had settings
   with no equivalent here yet: `{ from: 'microsoft-todo', recurrence, reminder }`
-  in that app's own format. Nothing reads it yet.
+  in that app's own format. Nothing reads it after the import. (The importer
+  takes a reminder still to come as the task's `reminder`, and keeps the
+  original here as well.)
 - **Deleting a list does not touch its tasks.** A task is visible only if its
   list exists; likewise steps and their task. One write, and no problem if
   another device adds a task to the list at the same moment.
@@ -109,6 +120,11 @@ app gives the same ones. The exact rules are in [formats](formats.md).
 How a device displays things (for example whether Completed is collapsed) is
 kept in `localStorage` by the web app and is not part of the store.
 
+Nor is anything about delivering reminders: which a device has already shown,
+or whether it shows them at all. The phone apps notify; the web app sets and
+shows reminders but does not (decision 21). Every device that notifies shows
+the same reminder, each on its own.
+
 ## Storage layout and versions
 
 IndexedDB database `todo-alternative`: object stores `records` (keyed by `id`),
@@ -125,5 +141,6 @@ which is why importing is a merge and is safe to repeat.
 ## Planned additions
 
 Fields can be added to a record type without a migration: old records simply
-lack them. Expected: reminders, recurrence, list groups, list appearance.
+lack them. `myDayOrder` and `reminder` were added this way. Expected:
+recurrence, list groups, list appearance.
 Attachments will need thought, as they are large and do not belong in records.

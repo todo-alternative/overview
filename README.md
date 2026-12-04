@@ -18,7 +18,7 @@ test it.
 | [`store-js`](../store-js) | The data layer: mergeable records, storage backends, and the task/list/step model. Plain JavaScript, no dependencies, runs in browsers and Node. | Working, tested |
 | [`web-app`](../web-app) | The web app: a static single-page app, installable and usable offline. Uses `store-js` and `sync-s3-js`. | First version working, tested |
 | [`sync-s3-js`](../sync-s3-js) | Sync between a user's devices through S3-compatible object storage, encrypted on the device. Plain JavaScript, no dependencies. | Working, tested against SeaweedFS; not yet tried against AWS S3 or another hosted service |
-| [`android-app`](../android-app) | The Android app, in Kotlin, with its own port of the store and sync code. | Store and sync ported, passing every test vector and syncing with the JavaScript code in tests, device removal included; tasks kept in SQLite, with the main screens, sync set-up (a setup code can be scanned from the web app as a QR code) and automatic sync. Run on an emulator, syncing with the web app; not yet used on a phone |
+| [`android-app`](../android-app) | The Android app, in Kotlin, with its own port of the store and sync code. | Store and sync ported, passing every test vector and syncing with the JavaScript code in tests, device removal included; tasks kept in SQLite, with the main screens, reminders with notifications, sync set-up (a setup code can be scanned from the web app as a QR code) and automatic sync. Run on an emulator, syncing with the web app; not yet used on a phone |
 
 All of them are expected to be checked out side by side in one directory.
 
@@ -36,11 +36,12 @@ All of them are expected to be checked out side by side in one directory.
 **Now:** a web app that keeps tasks in the browser's own storage, and can sync
 them, encrypted, between devices through an S3-compatible bucket the user
 supplies. Lists, tasks, steps, importance, My Day with suggestions, due
-dates with a Planned view, notes, search, manual ordering, backup
+dates with a Planned view, reminders (set and shown; the phone apps
+notify), notes, search, manual ordering, backup
 export/import, importing from Microsoft To Do, and removing a lost device
 from sync with a recovery kit.
 
 **Next:** the Android app (decision 13).
 
 **Later:** a hosted storage option; an iOS app and desktop apps; and the remaining To Do
-features (reminders, recurring tasks, list groups, attachments, sharing).
+features (recurring tasks, list groups, attachments, sharing).
