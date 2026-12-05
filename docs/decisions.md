@@ -459,3 +459,91 @@ add tasks to it by voice. The design is in [watch companions](watch.md).
   in shape on both.
 - **Wear OS first**, because it can be built and tried now: on Galaxy
   Watches, installed with `adb`, before the app is on Google Play.
+
+## 23. The Windows app wraps the web app, as a first attempt
+
+*December 2026. An exception, for Windows, to decision 13's "fully native".*
+The Windows app is a small native program that shows the web app in a
+WebView2 window and adds what a browser cannot do. It lives in its own
+repository, `windows-app`. It has no port of the store or sync code: the
+JavaScript libraries themselves run in it.
+
+The alternatives were a Win32 app in C++ and a WinUI 3 app in C#, each with a
+fourth port of the core.
+
+- **Win32** is the one Windows interface that has never been retired, and
+  needs nothing installed. But everything a modern app is expected to have
+  is written by hand: dark mode (only the title bar's is documented),
+  scaling, drag to reorder, a task list that does not look twenty years old,
+  and accessibility for whatever is drawn by hand.
+- **WinUI 3** gives all of that, and would look like Microsoft To Do, which
+  was built the same way. But it is the latest in a line of toolkits that
+  Microsoft has replaced one after another (WinForms, WPF, Silverlight, UWP),
+  it brings a runtime and a toolchain that changes every year, and
+  Microsoft's own large apps (Visual Studio Code, Teams, the new Outlook) are
+  web apps in a shell instead.
+
+Wrapping was chosen to start with because:
+
+- It is by far the least work, and has nothing to keep in step: the screens
+  and the core are the web app's, already tested.
+- Decision 13 rejected wrapping for phones, where a wrapped web app feels
+  wrong. On the desktop it is how much of the software people use every day
+  is built, Microsoft's included.
+- WebView2 is part of Windows 11, and is installed on Windows 10 by
+  Microsoft's updates, so it is the platform's own component and not a
+  bundled browser (as Electron would be).
+- The reasoning of decision 13 still holds for the way back: the code is
+  written by AI agents and the app is well specified, so if wrapping falls
+  short, a native app can replace it quickly. The user's data would come
+  across by sync or by a backup file.
+
+The design:
+
+- **The shell is C++ on Win32**, with the WebView2 SDK as its only
+  dependency: one small program, with no runtime to install or to go out of
+  support. C# would be less code, but needs the .NET runtime installed or
+  shipped with the app. The shell owns the window; the browser engine is
+  Microsoft's, runs in WebView2's own processes, and is kept up to date by
+  Windows. The shell and the page talk only by passing messages.
+- **The web app's files are a committed copy** in `windows-app`, refreshed by
+  a script and checked by a test, as `web-app/vendor/` is (decision 3). They
+  are served to the WebView from disk under a made-up https host name, so
+  that nothing is fetched from the network and the page still has the secure
+  context that the cryptography needs.
+- **That host name is `app.todoalternative.com` and is permanent.** Browser
+  storage belongs to an origin (see [architecture](architecture.md)), so
+  changing the name would leave every user's tasks behind. The name is the
+  project's own (decision 15) and must never be used for a real site. The
+  first build should check it against WebView2's advice on choosing such
+  names before anyone's data depends on it.
+- **Data is the WebView's IndexedDB**, in a folder the shell chooses under
+  `%LOCALAPPDATA%`. Removing the app must not remove it without asking.
+- **The web app learns of the shell through one small module**, which does
+  nothing in a browser. Through it the web app tells the shell which
+  reminders are pending, and the shell tells the web app when a notification
+  was clicked. This is the only change to `web-app`.
+- **The shell delivers reminders** as Windows notifications, under decision
+  21's rules: this device notifies on its own, and nothing is written when it
+  does. To learn of reminders set on other devices, the app stays running in
+  the notification area after its window is closed, and keeps syncing. It can
+  start when the user signs in, if they ask for that.
+- **Otherwise it behaves as a desktop app**: one instance, a remembered
+  window position, and links opening in the user's browser.
+
+Left as the web app has it, for now:
+
+- **The sync configuration is unencrypted in IndexedDB**, with the device's
+  private keys as keys the WebView will use but not export. Having the shell
+  keep them with Windows' own key storage is a possible later step.
+- **Storage is reached by the page's own requests**, so the bucket needs the
+  same CORS set-up as for the web app.
+
+Still to settle when it is built: how it is installed (a plain installer or
+an MSIX package), and code signing, without which Windows warns users away
+from a downloaded program. Whether the web app's Playwright tests can drive
+the shell is to be tried; Playwright documents support for WebView2.
+
+What would send us to a native app after all: reminders that cannot be made
+reliable this way, a WebView2 that proves troublesome to depend on, or an app
+that plainly feels out of place on Windows.

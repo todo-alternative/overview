@@ -20,6 +20,7 @@ test it.
 | [`sync-s3-js`](../sync-s3-js) | Sync between a user's devices through S3-compatible object storage, encrypted on the device. Plain JavaScript, no dependencies. | Working, tested against SeaweedFS; not yet tried against AWS S3 or another hosted service |
 | [`android-app`](../android-app) | The Android app, in Kotlin, with its own port of the store and sync code. | Store and sync ported, passing every test vector and syncing with the JavaScript code in tests, device removal included; tasks kept in SQLite, with the main screens, reminders with notifications, sync set-up (a setup code can be scanned from the web app as a QR code) and automatic sync. Installed on real phones from an APK and synced with the web app there; not yet on Google Play |
 | [`ios-app`](../ios-app) | The iOS app, in Swift (SwiftUI), with its own port of the store and sync code. | Store and sync ported, passing every test vector and syncing with the JavaScript code in tests; the main screens, sync set-up (scanning a setup code) and backup, in SQLite. Built and run in a simulator only; not yet on an iPhone. Reminders: the field only, no notifications yet |
+| [`windows-app`](../windows-app) | The Windows app: a small native shell (C++, WebView2) around the web app, adding reminder notifications (decision 23). No port of the core. | Not started |
 | [`web-site`](../web-site) | The public web site at todo-alternative.com: what the project is, privacy and support pages. Static. | Live, behind the beta password |
 | [`deployment`](../deployment) | The `stack` deployment of todo-alternative.com: the web site at `/` and the web app at `/webapp/`. | Running |
 
@@ -48,5 +49,5 @@ from sync with a recovery kit.
 **Next:** the iOS app on an iPhone, then publishing both phone apps (Google Play
 and the App Store).
 
-**Later:** a hosted storage option; desktop apps; watch apps (Wear OS first, then Apple Watch; decision 22); and the remaining To Do
+**Later:** a hosted storage option; the Windows app (decision 23) and other desktop apps; watch apps (Wear OS first, then Apple Watch; decision 22); and the remaining To Do
 features (recurring tasks, list groups, attachments, sharing).
