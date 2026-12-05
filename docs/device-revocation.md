@@ -1,6 +1,6 @@
 # Removing a device
 
-**Status: agreed (decision 16), built in `sync-s3-js`, the web app and the Android app.**
+**Status: agreed (decision 16), built in `sync-s3-js`, the web app, the Android app and the iOS app.**
 The library has all of it, tested: the keys (`keys.js`), the records
 (`epochs.js`), the layer that follows the secret as it changes
 (`device-sync.js`) with set-up, joining, removal, recovery and passing on new
@@ -9,8 +9,8 @@ A randomized simulation with a stolen device that misbehaves checks it (see
 "A device that does not go quietly"). The web app uses it (see "In the web
 app"). The exact formats and rules are in [formats](formats.md) section 13,
 with test vectors (`sync-s3-js/vectors/devices.json`). The Android app has
-its own port (see "On Android"); the app has been run on an emulator and
-synced there with the web app, but not yet used on a phone. See "Order of work" near the end.
+its own port (see "On Android"); the app has been run on real phones and
+synced there with the web app. See "Order of work" near the end.
 
 ## The problem
 
@@ -390,10 +390,10 @@ keeps them. Both end when the old access key is deleted.
 Done: `sync-s3-js`, the web app, the formats and vectors, the Android port
 (its Keystore code tested on an emulator in CI), and the removal of the old
 single-secret configuration and setup code from `sync-s3-js` and the Android
-`core`.
+`core`. The Android app has been run on real phones and synced with the web
+app by hand.
 
-Still to do: run the Android app on a device, and sync it with the web app
-by hand.
+Still to do: the same on an iPhone, for the iOS app's port.
 
 ## In the web app
 

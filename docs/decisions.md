@@ -430,3 +430,32 @@ Separate from this, and needing nothing in the data model: the phone apps'
 optional daily notification of tasks due that day
 ([android-app issue 10](https://github.com/todo-alternative/android-app/issues/10)).
 It is a preference of each device, off unless asked for.
+
+## 22. A watch app is a client of its phone, not a device
+
+*December 2026.* The first watch apps (Wear OS with the Android app, then
+Apple Watch with the iOS app) show My Day, complete and reopen its tasks, and
+add tasks to it by voice. The design is in [watch companions](watch.md).
+
+- **The watch does not sync with the storage.** It holds no secret, keys or
+  storage credentials, and is not a device for the purposes of decision 16.
+  The phone syncs for it. Considered and rejected: making the watch a device
+  of its own, which would put the setup, keys and removal of decision 16 on a
+  watch, and S3 traffic on its battery, for a few tasks a day.
+- **The phone sends a snapshot; the watch sends back records.** The phone
+  sends the records the watch needs (today's My Day, cut down to the fields
+  it uses), whole, whenever they change. The watch writes through the same
+  task model as every app, with stamps of its own, and sends the records it
+  changed until the phone has merged them and stored them durably. Per-field
+  merging (decision 4) is what makes this safe: a cut-down record merged into
+  a full one changes only the fields it has, and repeating a merge does
+  nothing.
+- **Records, not commands.** The watch could instead send "complete this
+  task" for the phone to carry out. That was rejected because the phone would
+  stamp the change when it arrived, perhaps hours later, and it would then
+  win over changes made on other devices in between.
+- **Each platform's own phone–watch link carries it:** the Wearable Data
+  Layer on Wear OS, WatchConnectivity on watchOS. The messages are the same
+  in shape on both.
+- **Wear OS first**, because it can be built and tried now: on Galaxy
+  Watches, installed with `adb`, before the app is on Google Play.
