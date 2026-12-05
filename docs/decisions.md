@@ -547,3 +547,60 @@ the shell is to be tried; Playwright documents support for WebView2.
 What would send us to a native app after all: reminders that cannot be made
 reliable this way, a WebView2 that proves troublesome to depend on, or an app
 that plainly feels out of place on Windows.
+
+## 24. A repeating task is a chain of tasks, one per occurrence
+
+*December 2026. Takes recurring tasks off decision 7's "later" list; settles
+[overview issue 13](https://github.com/todo-alternative/overview/issues/13).*
+A task can repeat, as in Microsoft To Do: daily, on weekdays, weekly (on
+chosen days), monthly, yearly, or every so many of any of them. The exact
+rules are in [formats](formats.md) section 5.7. This covers the data model,
+in `store-js`; each app's screens for it come separately.
+
+- **The rule is a field on the task, `repeat`:** `{ every, interval,
+  weekdays, monthDay }`, counted from the task's `dueDate`. A repeating task
+  therefore has a due date: setting a rule on a task without one makes it due
+  today, and clearing the due date stops the repeating, as in To Do.
+- **Each occurrence is a task of its own.** Completing one creates the next,
+  with its title, note, importance, list, rule and steps (not done), due on
+  the rule's next date. This is how To Do behaves, and it keeps a history of
+  completions. Considered and rejected: one task whose due date moves on when
+  it is completed. It could not conflict, but it has no history, and it would
+  behave differently from the app people are coming from.
+- **The next occurrence's id is derived from the completed one's**
+  (`repeat:<id>`, hashed as the importer's ids are). Two devices that complete
+  the same occurrence before syncing create the same record, which merges
+  into one, not two "next" tasks. Deriving it from the completed task alone,
+  rather than from the series and the date, also means a device whose rule is
+  out of date still makes the same record, and that completing a reopened
+  occurrence again makes nothing new.
+- **It is written with floor stamps** (time 0, the device's node id), not
+  the commit's. Otherwise a device that completed the old occurrence late,
+  before it had synced, would recreate the next one with later stamps than
+  edits made to it meanwhile elsewhere, and so reopen it if it had been
+  completed, or undo a rename. With the lowest stamps, any real write wins.
+  This is the one place a write is not stamped by the clock.
+- **Monthly and yearly rules keep the day of the month they aim for**
+  (`monthDay`), because the due date alone loses it: from 31 January, the
+  next is 28 February, and the one after that should be 31 March, not the
+  28th. The store keeps it in step when the user changes the due date.
+- **Counted from the due date, not from when it was done.** A daily task
+  completed three days late is next due the day after its old due date, as in
+  To Do.
+- **Reminders** (decision 21): the next occurrence gets the reminder moved on
+  by as many days as its due date, at the same local time of day, as To Do
+  does. It is a new task's field; the completed task's reminder is not
+  touched, so "only the user writes it" still holds of every task.
+- **No series record.** Editing the rule is editing the open occurrence;
+  deleting it, or clearing its rule, ends the series. Past occurrences are
+  ordinary completed tasks. To Do has no end dates or counts for a series,
+  and neither has this.
+- **Import from Microsoft To Do** takes the repeat patterns To Do offers
+  (Daily, Weekly with or without days, AbsoluteMonthly, AbsoluteYearly) on
+  open tasks. Others, which To Do shows but does not let you make (Outlook's
+  "second Tuesday of the month"), stay only in `imported`. Completed tasks
+  get no rule, since To Do has already created their next occurrence. As
+  with reminders, this happens only when a task is first imported.
+- **Creating a task writes the field** (null if there is none), so the test
+  vectors for creating tasks changed again (`store-js` and `sync-s3-js`);
+  the ports follow.

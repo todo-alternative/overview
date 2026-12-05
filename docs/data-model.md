@@ -55,7 +55,7 @@ merged; fields with unusable values are read as defaults rather than trusted.
 | Type | Fields |
 | --- | --- |
 | `list` | `name`, `order`, `createdAt`, `deleted` |
-| `task` | `listId`, `title`, `note`, `important`, `completedAt`, `myDay`, `myDayOrder`, `dueDate`, `reminder`, `order`, `createdAt`, `deleted`, and on some imported tasks `imported` |
+| `task` | `listId`, `title`, `note`, `important`, `completedAt`, `myDay`, `myDayOrder`, `dueDate`, `reminder`, `repeat`, `order`, `createdAt`, `deleted`, and on some imported tasks `imported` |
 | `step` | `taskId`, `title`, `completed`, `order`, `createdAt`, `deleted` |
 
 Points that are not obvious:
@@ -84,6 +84,20 @@ Points that are not obvious:
   So devices have nothing to disagree about at the moment it fires, and a
   task reopened before the time is still reminded of. Snoozing is the user
   setting a later time. See [decision 21](decisions.md).
+- **`repeat` is a rule** or null: every so many days, weeks (on chosen days
+  of the week, or not), months or years, counted from `dueDate`. **Each
+  occurrence is a task of its own**, as in Microsoft To Do: completing one
+  creates the next, due on the rule's next date, with the same title, note,
+  importance, list and steps (not done), and its reminder moved on as far as
+  its due date. The completed one stays as history. There is no series
+  record: a series is a chain of tasks, and ends when its open one is deleted
+  or its rule cleared. Two devices completing the same occurrence before
+  syncing must not make two "next" tasks, so the next one's id is derived from
+  the completed one's, and both devices create the same record. And it is
+  written with the lowest possible stamps, so that a device that creates it
+  late cannot undo what was done to it meanwhile elsewhere. See
+  [decision 24](decisions.md); the exact rules are in [formats](formats.md)
+  section 5.7.
 - **`order` is a fractional key** (`order.js`): a string that sorts between its
   neighbours' keys. Reordering writes one field of one record. Two devices
   can produce the same key independently, so ties are broken by id, and the
@@ -91,8 +105,9 @@ Points that are not obvious:
 - **`imported`** is set on tasks brought from another app that had settings
   with no equivalent here yet: `{ from: 'microsoft-todo', recurrence, reminder }`
   in that app's own format. Nothing reads it after the import. (The importer
-  takes a reminder still to come as the task's `reminder`, and keeps the
-  original here as well.)
+  takes a reminder still to come as the task's `reminder`, and the kinds of
+  repeat To Do offers as the task's `repeat`, and keeps the originals here as
+  well.)
 - **Deleting a list does not touch its tasks.** A task is visible only if its
   list exists; likewise steps and their task. One write, and no problem if
   another device adds a task to the list at the same moment.
@@ -141,6 +156,6 @@ which is why importing is a merge and is safe to repeat.
 ## Planned additions
 
 Fields can be added to a record type without a migration: old records simply
-lack them. `myDayOrder` and `reminder` were added this way. Expected:
-recurrence, list groups, list appearance.
+lack them. `myDayOrder`, `reminder` and `repeat` were added this way.
+Expected: list groups, list appearance.
 Attachments will need thought, as they are large and do not belong in records.
