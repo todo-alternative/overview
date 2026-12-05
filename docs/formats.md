@@ -108,6 +108,10 @@ digits; any uniformly random choice will do.
   storage and whenever a record changes by merge, so that later local writes
   sort after everything this device has seen.
 
+**The floor stamp** of a node is `(0, 0, node id)`, `000000000-000-<node id>`:
+the lowest it can issue. It is not issued by the clock. Only provisional
+writes (section 5.7) use it, so that every real write wins over them.
+
 ## 3. Ids
 
 - **Record ids** created by the app: a random UUID version 4, lower-case hex
@@ -120,6 +124,9 @@ digits; any uniformly random choice will do.
   UUID (lower-case hex, hyphens after 8, 12, 16 and 20 hex digits, version
   bits *not* set). `kind` is `list`, `task` or `step`. Ports need this only if
   they import from Microsoft To Do; the plan is that only the web app does.
+- **The next occurrence of a repeating task** (section 5.7): derived the same
+  way from `repeat:<id of the task completed>`, and each of its steps from
+  `repeat:<id of the step it copies>`. Every port needs these.
 
 Ids are compared, as a tie-break in ordering, by string comparison.
 
@@ -171,7 +178,7 @@ midpoint(a, b):            # a: lower digits ("" = 0); b: upper digits, or none 
 | Type | Fields as written |
 | --- | --- |
 | `list` | `name` (string), `order` (key), `createdAt` (ms), `deleted` (bool) |
-| `task` | `listId` (string), `title` (string), `note` (string), `important` (bool), `completedAt` (ms or null), `myDay` (date or null), `myDayOrder` (key or null), `dueDate` (date or null), `reminder` (ms or null), `order` (key), `createdAt` (ms), `deleted` (bool); and on some imported tasks `imported` (object) |
+| `task` | `listId` (string), `title` (string), `note` (string), `important` (bool), `completedAt` (ms or null), `myDay` (date or null), `myDayOrder` (key or null), `dueDate` (date or null), `reminder` (ms or null), `repeat` (rule or null, section 5.7), `order` (key), `createdAt` (ms), `deleted` (bool); and on some imported tasks `imported` (object) |
 | `step` | `taskId` (string), `title` (string), `completed` (bool), `order` (key), `createdAt` (ms), `deleted` (bool) |
 
 `myDayOrder` is the task's place in My Day, which the user arranges
@@ -181,6 +188,10 @@ separately from its place in its list. Tasks written before it existed
 `reminder` is the moment the user asked to be reminded of the task: an
 instant, in ms since the Unix epoch, with no time zone (section 5.6). Tasks
 written before it existed (December 2026) do not have the field.
+
+`repeat` makes the task repeat: completing it creates the next occurrence
+(section 5.7). Tasks written before it existed (December 2026) do not have
+the field.
 
 A *date* is `YYYY-MM-DD`, a calendar date with no time zone, and must be a
 real date (`2026-02-30` is not). "Today" is the device's local date.
@@ -203,6 +214,7 @@ synced as it is):
 | `myDay` | the task is in My Day exactly when the value equals today's date as a string |
 | `myDayOrder` | the value if a valid order key, else absent |
 | `reminder` | the value if a finite number, else absent (0, negative numbers and fractions are times like any other) |
+| `repeat` | a rule, read as in section 5.7, or absent |
 
 ### 5.3 What is visible
 
@@ -270,14 +282,15 @@ field:
 | Create list | all four: `name` (trimmed; `Untitled list` if empty), `order` = key after the last list, `createdAt` = now, `deleted` = false |
 | Rename list | `name` (trimmed; ignored if empty) |
 | Delete list | `deleted` = true (its tasks are untouched) |
-| Create task | all twelve fields (title trimmed; ignored if empty). `reminder` = the time given, or null. `order` = key before the first open task in the list. If created in My Day, `myDay` = today and `myDayOrder` as for adding to My Day; otherwise both null |
-| Edit task | only what changed among `title` (trimmed; ignored if empty), `note`, `dueDate` |
+| Create task | all thirteen fields (title trimmed; ignored if empty). `reminder` = the time given, or null. `repeat` = the rule given, made as in section 5.7, or null; given a rule and no due date, `dueDate` = today. `order` = key before the first open task in the list. If created in My Day, `myDay` = today and `myDayOrder` as for adding to My Day; otherwise both null |
+| Edit task | only what changed among `title` (trimmed; ignored if empty), `note`, `dueDate`. If the task has a `repeat` and `dueDate` is given: with null, `repeat` = null too; with a date, `repeat` = the rule as read, with `monthDay` set to the new date's day for `month` and `year` |
 | Move task to another list | `listId` and `order` (key before the first open task there) |
-| Complete / uncomplete | `completedAt` = now / null |
+| Complete / uncomplete | `completedAt` = now / null. Completing a task with a `repeat` also creates its next occurrence, in the same commit (section 5.7) |
 | Star / unstar | `important` |
 | Add to My Day | `myDay` = today and `myDayOrder` = the key before that of the first open task in My Day (before none, if there is no such task or it has no key). Ignored if the task is in My Day already, so that it keeps its place |
 | Remove from My Day | `myDay` = null (`myDayOrder` is left). Ignored if the task is not in My Day |
 | Set / clear reminder | `reminder` = the time (ms) / null. A time that has already passed is written like any other. Ignored if the task is not visible |
+| Set / clear repeat | `repeat` = the rule given, made as in section 5.7 / null; setting a rule on a task with no due date also writes `dueDate` = today. A rule that is not usable is an error, and nothing is written. Ignored if the task is not visible |
 | Delete task | `deleted` = true |
 | Create step | all six, `order` = key after the last step |
 | Edit step | `title` (trimmed; ignored if empty) and/or `completed` |
@@ -307,7 +320,9 @@ stamp from the start.
 
 `reminder` is written only by the user's own actions (section 5.5): setting,
 moving or clearing it, and snoozing, which is setting it to a later time.
-**No implementation writes it for any other reason.** In particular nothing
+(Completing a repeating task gives its *next occurrence*, a new task, a
+reminder moved on from this one's: section 5.7.) **No implementation writes
+it for any other reason.** In particular nothing
 is written when a reminder's time comes, when it has been shown, or when its
 task is completed, reopened or deleted.
 
@@ -335,6 +350,89 @@ and does not notify.
 saying so) is after the moment of the import is created with that time as
 its `reminder`. Otherwise `reminder` is null. The original is kept in
 `imported.reminder` either way.
+
+### 5.7 Repeating tasks
+
+Each occurrence of a repeating task is a task of its own. Completing one
+creates the next, due on the date its rule gives; the completed one stays, as
+history. There is no record of a series.
+
+**The rule.** `repeat` is null or an object with these keys, written in this
+order (it matters where values are compared as JSON text):
+
+| Key | |
+| --- | --- |
+| `every` | `day`, `week`, `month` or `year` |
+| `interval` | an integer, 1 to 999 |
+| `weekdays` | `week` only, and only if not empty: integers 0 (Sunday) to 6, ascending, none twice |
+| `monthDay` | `month` and `year` only: an integer, 1 to 31, the day of the month aimed for |
+
+**Reading** a stored value: it is a rule if it is an object (not an array)
+whose `every` is one of the four; otherwise there is none. `interval` is the
+value if an integer from 1 to 999, else 1. `weekdays` (for `week`) is the
+values that are integers from 0 to 6, without repeats, ascending, and is
+absent if none are left. `monthDay` (for `month` and `year`) is the value if
+an integer from 1 to 31, else absent. Other keys are ignored.
+
+**Making a rule** from what the user chose (create task, set repeat): `every`,
+`interval` (1 if not given) and, for `week` only, `weekdays` (any order,
+repeats dropped). Anything not usable is an error. `monthDay`, for `month` and
+`year`, is the day of the task's due date, or of today if it has none.
+
+**The next due date** after an occurrence due on date *D* (its `dueDate`, or
+today if it has none):
+
+- `day`: *D* + `interval` days.
+- `week` without `weekdays`: *D* + 7 × `interval` days.
+- `week` with `weekdays`: let *w* be *D*'s day of the week (Sunday 0). If
+  some day in `weekdays` is after *w*, the first of them in the same week:
+  *D* + (that day − *w*) days. Otherwise *D* + (7 × `interval` − *w* +
+  `weekdays[0]`) days. (Weeks begin on Sunday.)
+- `month`, `year`: the month `interval` months (× 12 for `year`) after *D*'s,
+  on day `monthDay` (or *D*'s day, if absent), or on that month's last day if
+  it is shorter. So a task due on the 31st is due on 30 April and 31 May, and
+  one due on 29 February is due on 28 February in other years.
+- If that is after `9999-12-31`, there is no next occurrence.
+
+**Completing** a visible task that has a rule (open to completed) also
+creates, in the same commit, its next occurrence, unless there is no next due
+date or a record with its id already exists here (in any state, deleted
+included). The id *N* is derived from the completed task's (section 3).
+
+- Task *N*, with all thirteen fields: `listId`, `title`, `note`,
+  `important`, `repeat` and `order` as read from the completed task;
+  `completedAt`, `myDay` and `myDayOrder` null; `dueDate` the next due date;
+  `reminder` null if the completed task has none, else that time moved on by
+  as many calendar days as from *D* to the next due date, at the same local
+  time of day (JavaScript: `d = new Date(ms); d.setDate(d.getDate() + days)`,
+  keeping any fraction of a millisecond); `createdAt` now; `deleted` false.
+- For each visible step of the completed task, in order, unless a record with
+  its id exists already: a step whose id is derived from the step's, with
+  `taskId` *N*, `title` and `order` as read, `completed` false, `createdAt`
+  now, `deleted` false.
+- These records are written **provisionally**: each field is stamped with
+  this device's floor stamp (section 2), not the commit's stamp, and is
+  written only if the record has no stamp for it or a lower one.
+
+Two devices that complete the same occurrence before syncing so create the
+same records, which merge into one. Because of the floor stamps, a device
+that creates the next occurrence late does not undo anything done to it
+since on another device (edited, completed, deleted): every real write wins.
+Between two provisional writes, the higher node id wins, as always.
+
+Reopening a completed occurrence changes only its `completedAt`; completing
+it again creates nothing, since its next occurrence exists. A series ends
+when its open occurrence is deleted, or its rule is cleared.
+
+**Imported from Microsoft To Do**: an open task whose `recurrence.type` is
+`Daily`, `Weekly`, `AbsoluteMonthly` or `AbsoluteYearly` (in any case) gets
+that rule: `every` `day`, `week`, `month` or `year`; `interval` from
+`recurrence.interval` (1 if not a positive integer, at most 999); for weekly,
+`weekdays` from `recurrence.days_of_week` (names in any case, or numbers 0 to
+6; any other value and the rule is not taken). Its due date is To Do's, or
+failing that the day of `recurrence.start_date`, or today. Other types, and
+completed tasks (To Do has already created their next occurrence), get null.
+The original is kept in `imported.recurrence` either way.
 
 ## 6. Encryption
 
@@ -560,8 +658,9 @@ reproduce every output.
 | `store-js/vectors/order.json` | Section 4: `keyBetween` (300 cases), errors, long insertion runs, validity, sorting |
 | `store-js/vectors/records.json` | Section 1: record validity and merging |
 | `store-js/vectors/dates.json` | Section 5.1: date validity and arithmetic, Planned groups |
-| `store-js/vectors/model.json` | Sections 5.2 to 5.4 and 5.6: one set of records full of awkward values, and every view, count, search, suggestion group, read value and the list of tasks with a reminder that it gives |
-| `store-js/vectors/actions.json` | Section 5.5: sequences of user actions and every record they change |
+| `store-js/vectors/repeat.json` | Sections 3 and 5.7: reading rules, days of the week, next due dates (month ends, 29 February, the year 9999), moving a reminder on, derived ids |
+| `store-js/vectors/model.json` | Sections 5.2 to 5.4, 5.6 and 5.7: one set of records full of awkward values, and every view, count, search, suggestion group, read value (rules included) and the list of tasks with a reminder that it gives |
+| `store-js/vectors/actions.json` | Sections 5.5 and 5.7: sequences of user actions and every record they change, completing repeating tasks included (with floor stamps on what that creates) |
 | `sync-s3-js/vectors/crypto.json` | Section 6: derivation, sealing with given nonces, opening and its failures, secrets, base64url |
 | `sync-s3-js/vectors/storage.json` | Section 7: normalising storage configurations |
 | `sync-s3-js/vectors/s3-requests.json` | Section 9: exact HTTP requests, signatures included, and how responses are read |

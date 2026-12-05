@@ -42,7 +42,8 @@ All of them are expected to be checked out side by side in one directory.
 them, encrypted, between devices through an S3-compatible bucket the user
 supplies. Lists, tasks, steps, importance, My Day with suggestions, due
 dates with a Planned view, reminders (set and shown; the phone apps
-notify), notes, search, manual ordering, backup
+notify), repeating tasks (in the data model and the import from To Do; the
+apps' screens for them still to come), notes, search, manual ordering, backup
 export/import, importing from Microsoft To Do, and removing a lost device
 from sync with a recovery kit.
 
@@ -50,4 +51,4 @@ from sync with a recovery kit.
 and the App Store).
 
 **Later:** a hosted storage option; the Windows app (decision 23) and other desktop apps; watch apps (Wear OS first, then Apple Watch; decision 22); and the remaining To Do
-features (recurring tasks, list groups, attachments, sharing).
+features (list groups, attachments, sharing).
