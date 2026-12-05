@@ -105,7 +105,7 @@ been run yet.
 
 | Key | Kind | Held |
 | --- | --- | --- |
-| Device agreement key | ECDH P-256 | Private half on the device only, not extractable where the platform allows (a non-extractable `CryptoKey` in IndexedDB; the Android Keystore from SDK 31). Secrets are wrapped to the public half |
+| Device agreement key | ECDH P-256 | Private half on the device only, not extractable where the platform allows (a non-extractable `CryptoKey` in IndexedDB; the Android Keystore from SDK 31). The command-line client has nowhere to keep such a key, and writes it to its data file (decision 25). Secrets are wrapped to the public half |
 | Device signing key | ECDSA P-256 with SHA-256 | Likewise. Signs the invitations this device gives out |
 | Invitation key | ECDSA P-256 with SHA-256 | A one-off pair made for each setup code. The private half travels in the setup code and nowhere else |
 | Recovery signing key | ECDSA P-256 with SHA-256 | Private half in the recovery kit only. Public half pinned by every device |

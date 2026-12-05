@@ -604,3 +604,52 @@ in `store-js`; each app's screens for it come separately.
 - **Creating a task writes the field** (null if there is none), so the test
   vectors for creating tasks changed again (`store-js` and `sync-s3-js`);
   the ports follow.
+
+## 25. A command-line client, in the JavaScript core, shipped as single binaries
+
+*December 2026.* A command-line program, `todo-alt`, in a new repository,
+[`cli`](../../cli). It is a client like the apps: it keeps its own copy of
+the tasks and syncs as a device among the user's others. It is for
+debugging and diagnosis, for scripts and CI (backups, bulk changes), and
+for AI agents managing someone's tasks.
+
+- **Written on `store-js` and `sync-s3-js` as they are**, in plain
+  JavaScript run by Node, with the libraries vendored as the web app does
+  (decision 3). Considered and rejected: Python, as some of our other tools
+  are. It would have been a fourth port of the store and sync code, to be
+  kept passing the test vectors, for a program whose point is to behave
+  exactly as the apps do.
+- **Single-file binaries for machines without Node**, made with
+  `deno compile`. It embeds the same ES modules with no bundler, so the
+  code stays as decision 2 wants it, and it builds for Linux, macOS and
+  Windows from one Linux machine. The code uses only `fetch`, Web Crypto and
+  a few `node:` modules, so it is not tied to Deno: Node's own single
+  executable applications, or Bun, could replace it as a packaging step
+  alone. CI runs the built binary through setting up and syncing two
+  devices, so a difference in Deno's Web Crypto shows up there. The program
+  is also installable with npm, where Node is present.
+- **Its data is one JSON file** in a per-user directory (owner-only), as a
+  store-js backend. A command reads it, works, syncs, and writes it back,
+  under a lock file, so commands started at once (an agent's, say) run one
+  after another.
+- **Its device keys can be exported.** There is no IndexedDB to keep a
+  non-extractable `CryptoKey`, so `sync-s3-js` takes `extractableKeys`, and
+  the CLI writes its private keys into its data file as JWK. This is weaker
+  than the browser and the phones, where the keys cannot be read out: anyone
+  who can read the file can sync as that device. It is accepted because the
+  file already holds the storage credentials and the current secret, as the
+  web app's database does, and because a device whose file is exposed is
+  removed like a lost phone (decision 16). The OS keychain would be the next
+  step if this matters.
+- **When sync is set up, every command syncs** before it runs and, if it
+  changed anything, afterwards, so that a script or an agent sees what the
+  apps see. `--offline` skips it. If sync fails, the command is still done
+  locally and exits with status 3.
+- **Output for programs:** `--json` on every command, exit statuses that
+  mean something, nothing interactive, and ids (or the start of them) that
+  can be passed back in.
+
+Not done yet: removing a device and recovering with the recovery kit,
+changing storage credentials, and a "stateless" backup that reads the vault
+with the recovery kit and keeps nothing between runs (for CI, where keeping
+a device's file between runs is awkward).

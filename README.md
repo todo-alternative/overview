@@ -21,6 +21,7 @@ test it.
 | [`android-app`](../android-app) | The Android app, in Kotlin, with its own port of the store and sync code. | Store and sync ported, passing every test vector and syncing with the JavaScript code in tests, device removal included; tasks kept in SQLite, with the main screens, reminders with notifications, sync set-up (a setup code can be scanned from the web app as a QR code) and automatic sync. Installed on real phones from an APK and synced with the web app there; not yet on Google Play |
 | [`ios-app`](../ios-app) | The iOS app, in Swift (SwiftUI), with its own port of the store and sync code. | Store and sync ported, passing every test vector and syncing with the JavaScript code in tests; the main screens, sync set-up (scanning a setup code) and backup, in SQLite. Built and run in a simulator only; not yet on an iPhone. Reminders: the field only, no notifications yet |
 | [`windows-app`](../windows-app) | The Windows app: a small native shell (C++, WebView2) around the web app, adding reminder notifications (decision 23). No port of the core. | First version built (cross-compiled from Linux) and run on Windows 11: the web app from disk, reminders as notifications with Complete and Snooze, staying in the notification area. No installer or code signing yet |
+| [`cli`](../cli) | `todo-alt`, a command-line client: tasks, sync and backup for scripts, CI and AI agents. Plain JavaScript on `store-js` and `sync-s3-js`, shipped also as single binaries (decision 25). | First version: tasks, lists, steps, export/import, sync set-up, joining and syncing; tested against the stand-in S3 server. Binaries not yet built in CI |
 | [`web-site`](../web-site) | The public web site at todo-alternative.com: what the project is, privacy and support pages. Static. | Live, behind the beta password |
 | [`deployment`](../deployment) | The `stack` deployment of todo-alternative.com: the web site at `/` and the web app at `/webapp/`. | Running |
 
@@ -42,8 +43,8 @@ All of them are expected to be checked out side by side in one directory.
 them, encrypted, between devices through an S3-compatible bucket the user
 supplies. Lists, tasks, steps, importance, My Day with suggestions, due
 dates with a Planned view, reminders (set and shown; the phone apps
-notify), repeating tasks (in the data model and the import from To Do; the
-apps' screens for them still to come), notes, search, manual ordering, backup
+notify), repeating tasks (in the data model, the import from To Do and the web
+app; the phone apps' screens for them still to come), notes, search, manual ordering, backup
 export/import, importing from Microsoft To Do, and removing a lost device
 from sync with a recovery kit.
 
