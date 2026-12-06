@@ -1,11 +1,13 @@
 # Watch companions
 
-**Status: agreed in outline (decision 22), nothing built.** A Wear OS
-companion for the Android app comes first, tested by installing it on Galaxy
-Watches with `adb`; an Apple Watch companion for the iOS app follows the same
-design once the iOS app has run on an iPhone. This document is the design;
-the exact message formats will be settled while building the Wear OS one, and
-moved to [formats](formats.md) if the two watches are to share them.
+**Status: agreed in outline (decision 22). The Wear OS companion is begun**
+in `android-app` (its `watchlink` and `wear` modules): everything here up to
+new tasks by voice is written, and the part that needs no device is tested,
+but neither end has yet run on a phone and watch. An Apple Watch companion
+for the iOS app follows the same design once the iOS app has run on an
+iPhone. This document is the design; the message formats as first built are
+under [Messages](#messages), and move to [formats](formats.md) if the two
+watches are to share them.
 
 ## What it is for
 
@@ -87,6 +89,13 @@ What the phone sends, as records in the usual JSON form, with their stamps:
   before the first open task in its list (section 5.5); with this one record
   the watch's store computes that correctly, and the store needs no special
   case. The watch shows only My Day, so the extra task is not seen.
+- **For a task in My Day that repeats** (decision 24), also `note`,
+  `important`, `dueDate`, `reminder` and `repeat`, and its visible steps'
+  records, whole. Completing a repeating task creates its next occurrence
+  from these, on the device where it is completed (formats section 5.7), and
+  a merge on the phone does not: so the watch must be able to. The new
+  records go to the phone with the watch's other changes. The watch does not
+  show them, as the next occurrence is not in My Day.
 - **The phone's date**, for diagnosis only. The watch decides for itself what
   today is, so that a snapshot left over from yesterday shows an empty My Day
   after midnight rather than yesterday's.
@@ -119,7 +128,13 @@ phone's own outbox and on to the bucket at its next sync, and **only then**
 acknowledges the batch id. The watch then calls `acknowledge` with that
 batch's entries, which clears only those whose records have not changed again
 since. On getting a batch the phone also runs a sync round, so the change
-reaches the other devices without waiting, and sends a fresh snapshot.
+reaches the other devices without waiting, and sends a fresh snapshot. It
+sends that snapshot *before* acknowledging, so that the watch has its changes
+back from the phone before it forgets them, and nothing flickers.
+
+A batch holds the outbox's records that are not in an earlier batch still
+waiting, so a record changed again while its batch waits goes in a second
+one, and batches can be acknowledged in any order.
 
 **Asking for a refresh.** When the watch app opens, it asks the phone for a
 snapshot, and the phone runs a sync round first. Otherwise the watch is only
@@ -129,6 +144,29 @@ as fresh as the phone, which syncs about hourly when out of view.
 the last snapshot (with its own changes on top) and keeps its outbox, which
 goes when the phone is back. The app should say, quietly, when it last heard
 from the phone.
+
+## Messages
+
+As first built (`android-app`, `watchlink/.../Messages.kt`). Both are JSON in
+UTF-8, with records in their usual form:
+
+```
+snapshot  { "format": "todo-alternative-watch-snapshot", "v": 1,
+            "date": "YYYY-MM-DD", "sentAt": ms, "records": [ ... ] }
+changes   { "format": "todo-alternative-watch-changes", "v": 1,
+            "id": "<batch id>", "records": [ ... ] }
+```
+
+`sentAt` is the phone's time. It makes each snapshot differ from the last,
+so one sent in answer to a refresh request is delivered even when nothing
+else has changed, and the watch knows it has heard from the phone.
+
+`v` is raised only by a change that a reader of the older version would get
+wrong; keys a reader does not know are ignored. **A reader refuses a message
+with a higher `v` than it knows, and leaves things as they are:** the watch
+goes on showing what it has, and says that it needs updating; the phone
+leaves the batch unacknowledged, so the watch keeps its changes until the
+phone app is updated. (The phone does not yet tell the user that.)
 
 ## Voice
 
@@ -148,7 +186,10 @@ network, and is to be tried on the watches we test with.
   fixed path, which the system keeps and delivers when the two are connected.
   Each batch of changes is a `DataItem` of its own; the phone deleting it
   after merging is the acknowledgement, as the deletion reaches the watch in
-  turn. A refresh is a `MessageClient` message. The phone receives all of it
+  turn. (The watch app, when it starts, takes a batch it sent whose
+  `DataItem` is gone as acknowledged. Clearing Google Play services' data on
+  the watch would so lose changes not yet delivered; accepted.) A refresh is
+  a `MessageClient` message. The phone receives all of it
   in a `WearableListenerService`, which the system starts when needed, so the
   phone app need not be running.
 - **Both apps must have the same application id and be signed with the same
@@ -210,8 +251,12 @@ up with much the same facilities, so the mapping is close.
   whether a refresh request reliably wakes the phone to sync, on both
   platforms.
 - Whether to show completed tasks on the watch at all, or only for a short
-  while to allow undoing.
-- The phone app updated without the watch app, or the reverse: the version
-  number in each message lets the newer side tell, but what it should then
-  do is not settled. On Wear OS the two are installed separately; on watchOS
-  they come together.
+  while to allow undoing. As first built, all of those in My Day are shown,
+  under the open ones.
+- The phone app updated without the watch app, or the reverse: see
+  [Messages](#messages) for what is done so far, which is the least that
+  loses nothing. On Wear OS the two are installed separately; on watchOS they
+  come together.
+- A new day: the phone sends a snapshot only when something prompts it (a
+  change, a request, its hourly background sync), not at midnight. The watch
+  needs none to empty My Day, as it goes by its own date.
