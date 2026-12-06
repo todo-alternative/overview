@@ -696,15 +696,16 @@ are in [removing a device](device-revocation.md); the code is `keys.js`,
 
 ### 13.1 Keys, signatures and wrapped secrets
 
-Everything is on the curve P-256.
+Everything is on the curve P-384 (P-256 until December 2026, decision 26;
+nothing made then is read).
 
-- **A public key** is the 65-byte uncompressed point (`0x04 | X | Y`), written
+- **A public key** is the 97-byte uncompressed point (`0x04 | X | Y`), written
   in base64url.
 - **A private key**, where one is written down (the recovery signing key, an
   invitation's one-off key), is PKCS #8 DER in base64url. A device's own
   private keys are never written anywhere; keep them where the platform can
   use them but not export them, if it offers that.
-- **A signature** is ECDSA with SHA-256, as 64 bytes `r | s` (each 32 bytes,
+- **A signature** is ECDSA with SHA-384, as 96 bytes `r | s` (each 48 bytes,
   big-endian; IEEE P1363). **Not DER**, which is what Java and Apple
   platforms produce and expect by default: convert. Verifying anything
   malformed (wrong length, a point not on the curve) gives false, not an
@@ -715,22 +716,22 @@ Everything is on the curve P-256.
   | `<what>` | `<name>` | bytes | signed by |
   | --- | --- | --- | --- |
   | `epoch` | the epoch record's name | the record's JSON | the recovery key |
-  | `invite` | the epoch record's name | the 65 bytes of a one-off public key | the inviting device's signing key |
+  | `invite` | the epoch record's name | the 97 bytes of a one-off public key | the inviting device's signing key |
   | `entry` | the device entry's name | the entry's body | that one-off key |
 
 - **The root id** is the first 16 bytes of SHA-256 of the recovery public
-  key's 65 bytes, as 32 lower-case hex digits.
-- **A secret wrapped to a device** (125 bytes, in base64url):
+  key's 97 bytes, as 32 lower-case hex digits.
+- **A secret wrapped to a device** (157 bytes, in base64url):
 
   ```
-  one-off public key (65) | nonce (12) | ciphertext and tag (48)
+  one-off public key (97) | nonce (12) | ciphertext and tag (48)
   ```
 
   Make a one-off ECDH key pair. The shared value is the ECDH result with the
-  device's agreement public key (the X coordinate, 32 bytes). The wrapping
+  device's agreement public key (the X coordinate, 48 bytes). The wrapping
   key is HKDF-SHA-256 of it, 32 bytes, salt as in section 6, info the UTF-8
-  bytes of `secret-wrap` followed by the one-off public key (65 bytes) and
-  the device's public key (65 bytes). Encrypt the 32 secret bytes with
+  bytes of `secret-wrap` followed by the one-off public key (97 bytes) and
+  the device's public key (97 bytes). Encrypt the 32 secret bytes with
   AES-256-GCM, a random nonce, and as additional data the UTF-8 bytes of the
   **context**, `<epoch record's name>/<device id>`.
 - **A secret wrapped to the recovery key** (60 bytes, in base64url) is
@@ -758,7 +759,7 @@ epoch's secret.
 ### 13.3 Epoch records
 
 ```
-'T' 'D' 'E' | signature (64 bytes) | JSON
+'T' 'D' 'E' | signature (96 bytes) | JSON
 ```
 
 ```json
@@ -973,8 +974,8 @@ are listed.
 ### 13.8 Setup codes and recovery kits
 
 ```
-todo-alternative-sync-2.<base64url of UTF-8 JSON>
-todo-alternative-recovery-1.<base64url of UTF-8 JSON>
+todo-alternative-sync-3.<base64url of UTF-8 JSON>
+todo-alternative-recovery-2.<base64url of UTF-8 JSON>
 ```
 
 ```json
@@ -987,14 +988,16 @@ todo-alternative-recovery-1.<base64url of UTF-8 JSON>
 written in that order. Encoders write the keys in the order shown with no
 whitespace. Decoders remove all whitespace from the input first, then:
 
-- A setup code: text starting `todo-alternative-recovery-1.` is a recovery
-  kit, said so; `todo-alternative-sync-1.` is from an older version;
+- A setup code: text starting `todo-alternative-recovery-<digits>.` is a
+  recovery kit, said so; `todo-alternative-sync-1.` or `-sync-2.` is from an
+  older version;
   `todo-alternative-sync-<digits>.` otherwise is from a newer one; anything
   else is not a setup code. Every field shown must be a non-empty string and
   `secret` a valid secret, or the code is "incomplete or damaged"; then the
   storage is normalised, with its own messages.
 - A recovery kit: text starting `todo-alternative-sync-<digits>.` is a setup
-  code, said so; `todo-alternative-recovery-<digits>.` other than `-1.` is
-  from a newer version; anything else is not a recovery kit; then as above.
+  code, said so; `todo-alternative-recovery-1.` is from an older version;
+  `todo-alternative-recovery-<digits>.` otherwise is from a newer one;
+  anything else is not a recovery kit; then as above.
 
 The vectors hold the exact messages.
