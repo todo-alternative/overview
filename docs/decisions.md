@@ -653,3 +653,58 @@ Not done yet: removing a device and recovering with the recovery kit,
 changing storage credentials, and a "stateless" backup that reads the vault
 with the recovery kit and keeps nothing between runs (for CI, where keeping
 a device's file between runs is awkward).
+
+## 26. The keys move from P-256 to P-384
+
+*December 2026. Changes the curve chosen in decision 16, and with it what
+decisions 18 and 20 say about where a device's keys are held.* Every key pair
+(a device's agreement and signing keys, an invitation's one-off key, the
+recovery signing key) is now on the curve P-384, and signatures are ECDSA
+with SHA-384. HKDF-SHA-256 and AES-256-GCM are as before.
+
+Why: on 2 December 2026 the NSA told organisations to list their uses of
+"elliptic curves other than P-384 or P-521", after cryptanalysis results
+disclosed to it by AI labs. Chrome and Edge will stop accepting certificate
+chains with P-256 CA keys in March 2027. No attack on P-256 has been
+published, the official statements say there is no immediate threat, and
+the estimates in circulation of how far it is weakened are guesses. But what
+an attack would give is the vault: an epoch's secret wrapped to each device
+sits in the storage beside that device's public key, for anyone who can read
+the bucket to keep until they can break it. And the change costs least now,
+while there is nothing to migrate.
+
+- **P-384 is not known to be safe from whatever this is.** It is the curve
+  the advice still accepts, with more margin, and every platform here has
+  it. It is no protection against a quantum computer.
+- **Not now: post-quantum algorithms** (ML-KEM, ML-DSA, alone or combined
+  with a curve). Too early: browsers would have to provide them (decision
+  2), and the choice of scheme is not settled. To be watched. The formats
+  can carry a later change the same way as this one.
+- **No migration**, as in decision 16: the only vaults belong to testers.
+  Setup codes are now `todo-alternative-sync-3.` and recovery kits
+  `todo-alternative-recovery-2.`; the earlier ones are refused with a
+  message. A device set up under the old keys behaves as one that was never
+  set up, and sync is set up afresh. What it left in the storage is not
+  read and can be deleted.
+- **Sizes:** a public key is 97 bytes (was 65), a signature 96 (64), a
+  secret wrapped to a device 157 (125). A setup code is about a fifth
+  longer, so its QR code is two sizes denser (version 27 where it
+  was 25, with the test storage details).
+- **Browsers and the command-line client:** nothing else changes. Web Crypto
+  has P-384 everywhere it has P-256, and a browser's keys are still
+  `CryptoKey`s that cannot be read out.
+- **Android:** nothing else changes. The Keystore makes and holds P-384 keys
+  as it did P-256 (decision 18). The app must not ask for StrongBox, which
+  holds P-256 only.
+- **iOS: the device's keys are no longer in the Secure Enclave**, which
+  holds P-256 keys and no others. They are CryptoKit P-384 keys kept in the
+  Keychain, for this device only, usable after the first unlock, and left
+  out of backups and iCloud Keychain. So a copy of the app's storage is
+  still no use without the device; what is lost is that the app's own
+  process now handles the private keys when it uses them, where before it
+  could only ask the Enclave to. Accepted: the vault's secret is in that
+  process too, and a device that is compromised is removed (decision 16).
+  Considered and rejected: encrypting the keys under a P-256 key in the
+  Enclave, which adds a dependence on the curve being moved away from for
+  little more than the Keychain already gives. CryptoKit provides
+  everything needed, so decision 20 stands.

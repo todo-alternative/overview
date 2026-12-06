@@ -32,7 +32,7 @@ bucket, optional folder, access key and secret key. Beyond that:
 - **The user holds a recovery kit**, shown once when sync is first set up and
   kept on no device. It is the only thing that can remove a device, and the
   way back in after losing every device.
-- **A setup code** (`todo-alternative-sync-2.…`) adds one device: the user
+- **A setup code** (`todo-alternative-sync-3.…`) adds one device: the user
   copies it from a device that is syncing and pastes it into the new one. It
   holds the storage details, the current secret and a one-off invitation.
 

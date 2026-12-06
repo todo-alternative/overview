@@ -94,28 +94,29 @@ what browsers provide, without a cryptography library (decision 2). The
 native apps may use a library for cryptography where the platform lacks
 something, which qualifies decision 13. The iOS app may not: decision 20.
 
-All P-256, with HKDF-SHA-256 and AES-256-GCM as now. Under that rule Ed25519
-and X25519 would also be allowed, since current browsers have them and the
-Android app could use a library below SDK 33. P-256 is still the choice: it
-is in every browser including older ones, needs no library on any platform
-(Android from the app's minimum SDK of 26, CryptoKit on iOS), and is the
-curve that hardware key storage holds on both phones. The operations below
+All P-384, with ECDSA over SHA-384, and HKDF-SHA-256 and AES-256-GCM as now.
+P-384 is in every browser including older ones and needs no library on any
+platform (the Android Keystore, CryptoKit on iOS). It was P-256 until
+December 2026, chosen partly because hardware key storage on both phones
+holds it; decision 26 says why it changed, and that on iOS the keys are
+therefore in the Keychain and not the Secure Enclave, which holds P-256
+only. The operations below
 were tried in Node's Web Crypto; the Android and iOS equivalents have not
 been run yet.
 
 | Key | Kind | Held |
 | --- | --- | --- |
-| Device agreement key | ECDH P-256 | Private half on the device only, not extractable where the platform allows (a non-extractable `CryptoKey` in IndexedDB; the Android Keystore from SDK 31). The command-line client has nowhere to keep such a key, and writes it to its data file (decision 25). Secrets are wrapped to the public half |
-| Device signing key | ECDSA P-256 with SHA-256 | Likewise. Signs the invitations this device gives out |
-| Invitation key | ECDSA P-256 with SHA-256 | A one-off pair made for each setup code. The private half travels in the setup code and nowhere else |
-| Recovery signing key | ECDSA P-256 with SHA-256 | Private half in the recovery kit only. Public half pinned by every device |
+| Device agreement key | ECDH P-384 | Private half on the device only, not extractable where the platform allows (a non-extractable `CryptoKey` in IndexedDB; the Android Keystore from SDK 31; on iOS it is in the Keychain, decision 26). The command-line client has nowhere to keep such a key, and writes it to its data file (decision 25). Secrets are wrapped to the public half |
+| Device signing key | ECDSA P-384 with SHA-384 | Likewise. Signs the invitations this device gives out |
+| Invitation key | ECDSA P-384 with SHA-384 | A one-off pair made for each setup code. The private half travels in the setup code and nowhere else |
+| Recovery signing key | ECDSA P-384 with SHA-384 | Private half in the recovery kit only. Public half pinned by every device |
 | Recovery unlock secret | 32 random bytes | In the recovery kit only. Wraps each epoch's secret, so the kit alone can read the vault |
 | Epoch secret | 32 random bytes | What "the secret" is now, one per epoch. Derives the object key and vault id exactly as today |
 
 **Wrapping a secret to a device:** make a one-off ECDH key pair, derive a
 shared value with the device's public key, run it through HKDF, and encrypt
-the 32 bytes with AES-GCM. The result is the one-off public key (65 bytes),
-a nonce (12) and the ciphertext with tag (48): 125 bytes per device.
+the 32 bytes with AES-GCM. The result is the one-off public key (97 bytes),
+a nonce (12) and the ciphertext with tag (48): 157 bytes per device.
 
 Test vectors for these can only go one way. Web Crypto makes key pairs and
 ECDSA signatures from randomness the tests cannot fix, so the vectors give
@@ -123,8 +124,8 @@ keys, wrapped secrets and signatures, and a port must unwrap and verify them;
 what a port wraps and signs is checked by the cross-implementation sync test.
 
 Notes for ports: Web Crypto and CryptoKit write an ECDSA signature as the two
-numbers end to end (64 bytes), Java writes DER by default; public keys here
-are the 65-byte uncompressed point, which Java wraps in a fixed prefix.
+numbers end to end (96 bytes), Java writes DER by default; public keys here
+are the 97-byte uncompressed point, which Java wraps in a fixed prefix.
 
 ## What is stored
 
@@ -139,7 +140,7 @@ The **root id** is a hash of the recovery public key, so it names the user's
 data for as long as the recovery key lasts, across any number of vaults, and
 a device that knows it can check the public key it is given.
 
-**An epoch record** is `'TDE' | signature (64 bytes) | JSON`, signed by the
+**An epoch record** is `'TDE' | signature (96 bytes) | JSON`, signed by the
 recovery key over its own name and the JSON. It holds:
 
 - its own version, the epoch number, and the format version the vault uses
@@ -273,11 +274,12 @@ the user should save a new one, or will need to get the key from their
 provider when recovering.
 
 **Setup codes and recovery kits** are each one line of text:
-`todo-alternative-sync-2.` or `todo-alternative-recovery-1.`, then the
+`todo-alternative-sync-3.` or `todo-alternative-recovery-2.`, then the
 base64url of JSON. A setup code holds the storage configuration, the recovery
 public key, the epoch's name and secret, and the invitation. A recovery kit
-holds the storage configuration and the recovery key. A setup code of the old
-kind (`-1.`) is refused with a message saying why.
+holds the storage configuration and the recovery key. Setup codes and
+recovery kits of the earlier kinds (from before devices had keys, and from
+when the keys were on P-256) are refused with a message saying why.
 
 **Recovery after losing every device** is the operation above, on a new
 device, keeping none of the old ones.
@@ -416,6 +418,8 @@ against an S3 server whose access keys the test changes:
   storage is offered **Use a new setup code**; both join again with a code.
 - A device with the old single-secret configuration is told sync has to be
   set up again. Nothing is carried over.
+- A device set up when the keys were on P-256 (its stored recovery public
+  key is not 97 bytes) is as one never set up: decision 26.
 
 What it stores: the storage configuration under `sync.storage`, and the
 library's own state under `sync.device`, both in the replica's storage.
