@@ -738,5 +738,8 @@ should not see more.
 - **It can be copied as text,** with no credentials, secrets or task content
   in it, so that it can be passed to someone helping. With no server and no
   logs, this is the only report of a sync problem there can be.
-- **Web app only, for now.** The Android and iOS ports have nothing like it
-  yet, and the command-line client does not print it.
+- **Web app first, then Android.** The Android app has the same scope, as
+  a screen of its own reached from the same place, over its own port of
+  `inspect()`; its record of requests is kept for as long as the app's
+  process lives, rather than per tab. The iOS port has nothing like it yet,
+  and the command-line client does not print it.

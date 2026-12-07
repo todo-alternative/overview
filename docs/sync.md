@@ -234,9 +234,13 @@ does not is reported as "size not known". The activity record is the web
 app's own (`js/scopelog.js`), a wrapper around the `fetch` it gives the
 storage client.
 
-The Android and iOS apps have their own ports of the sync code and have no
-scope yet. The command-line client uses `sync-s3-js` and could print
-`inspect()` with little work; it does not yet.
+The Android app has the same scope, a screen reached from the same place in
+Your data, over its own port of `inspect()` and `list()` with details. Its
+activity record wraps the HTTP transport it gives the storage client, and
+covers everything since the app's process started (background rounds
+included), as Android has no tabs. The iOS app has its own port of the sync
+code and has no scope yet. The command-line client uses `sync-s3-js` and
+could print `inspect()` with little work; it does not yet.
 
 ## Verification
 
