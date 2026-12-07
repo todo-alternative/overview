@@ -187,6 +187,57 @@ ever existed.
   GET, PUT and DELETE, and any request headers.
 - Credentials that can read, write, list and delete within the folder.
 
+## Looking in: the sync scope
+
+With no server between the devices, there is nowhere to look to see whether
+sync is working or what it has left in the storage, and the bucket itself
+holds only encrypted objects with numbers for names. Most people need only
+"synced a minute ago". For those who want more, the web app has a **sync
+scope**, reached by a small link under the sync buttons in Your data
+([decision 27](decisions.md)). It only looks; nothing in it changes how sync
+behaves.
+
+It shows three things:
+
+- **On this device:** what the device has on record. Its id and epoch, the
+  folders it works in, how many changes wait in the outbox, the cursor for
+  each other device, how many objects have gone by since the last
+  compaction (and so how near the next is), whether the last round left it
+  holding everything the storage did, and any objects being retried or given
+  up on.
+- **In the storage:** for each device, how many objects its folder holds,
+  their total size, when the newest was written, and how much of it this
+  device has merged. Also the size of the membership records, and any other
+  folder beside them that looks like sync's: an old vault that could not be
+  cleared away after a device was removed, or another set of devices sharing
+  the folder. This takes listings (one each for the vault, the membership
+  records and the folder, and one more for each such other folder; no
+  object is fetched), so it is done only when the user asks.
+- **Activity:** every request to the storage since the tab was opened, round
+  by round: what brought the round on, what it received and sent, and each
+  request's object, status, size and time. Rounds with nothing to do, which
+  come one a minute, are kept as a single entry. This is held in memory
+  only, and each tab has its own.
+
+All of it can be copied as text, to keep or to send to someone who is
+helping. It contains object names (which are ids and numbers), the storage
+address, and device names; no credentials, secrets, or task content. The
+request record keeps a request's method and address and never its headers,
+which carry the signature.
+
+The first two come from `inspect()` in `sync-s3-js`, on `DeviceSync` and
+`SyncEngine`. **What `inspect()` returns is a description for people, not an
+interface:** it reports the engine's private state, and will change whenever
+the engine does. Nothing should make decisions from it. The object store's
+`list()` takes `details: true` to give sizes and dates for this; a store that
+does not is reported as "size not known". The activity record is the web
+app's own (`js/scopelog.js`), a wrapper around the `fetch` it gives the
+storage client.
+
+The Android and iOS apps have their own ports of the sync code and have no
+scope yet. The command-line client uses `sync-s3-js` and could print
+`inspect()` with little work; it does not yet.
+
 ## Verification
 
 - The request signing reproduces the worked examples in the AWS documentation.

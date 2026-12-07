@@ -709,3 +709,34 @@ while there is nothing to migrate.
   Enclave, which adds a dependence on the curve being moved away from for
   little more than the Keychain already gives. CryptoKit provides
   everything needed, so decision 20 stands.
+
+## 27. A sync scope: a way to look in, that only looks
+
+*December 2026.* With no server there is nowhere to see what sync is doing,
+and the bucket is unreadable by design. Sync works, but a careful user can be
+left wondering whether it really is working, or whether it is piling up
+objects that are not needed. Most users only want "synced a minute ago" and
+should not see more.
+
+- **The web app has a "sync scope"** (as in microscope, stethoscope): what
+  this device has on record, what a listing finds in the storage, and every
+  request sync has made since the tab was opened. What it shows is described
+  in [sync and encryption](sync.md).
+- **Out of the way:** a small link under the sync buttons in Your data, and
+  its own dialog. Nothing is added to what an ordinary user sees.
+- **It only looks.** There are no buttons to force a compaction, move a
+  cursor or delete anything. Controls would make the engine's internals
+  something to be supported, and a way to break a scheme whose safety
+  depends on the order things are done in.
+- **Its contents are not an interface.** `inspect()` in `sync-s3-js` reports
+  private state as it is, and may change with any change to the engine.
+- **Looking in the storage is done only when asked**, because it costs
+  listing requests. Nothing is fetched.
+- **The request record is kept in memory**, a hundred entries at most, each
+  tab its own. A record of sync that itself grew in storage would be a poor
+  answer to the worry it is there for.
+- **It can be copied as text,** with no credentials, secrets or task content
+  in it, so that it can be passed to someone helping. With no server and no
+  logs, this is the only report of a sync problem there can be.
+- **Web app only, for now.** The Android and iOS ports have nothing like it
+  yet, and the command-line client does not print it.
