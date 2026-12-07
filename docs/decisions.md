@@ -536,8 +536,9 @@ Left as the web app has it, for now:
 - **The sync configuration is unencrypted in IndexedDB**, with the device's
   private keys as keys the WebView will use but not export. Having the shell
   keep them with Windows' own key storage is a possible later step.
-- **Storage is reached by the page's own requests**, so the bucket needs the
-  same CORS set-up as for the web app.
+- **Storage is reached by the page's own requests**, so the bucket needs a
+  CORS rule as for the web app, and it must allow the app's own origin,
+  `https://app.todoalternative.com`, besides the web app's.
 
 Still to settle when it is built: how it is installed (a plain installer or
 an MSIX package), and code signing, without which Windows warns users away

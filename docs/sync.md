@@ -265,6 +265,36 @@ ever existed.
   an access key and CORS rules, then filling in the form, was confusing even
   for a technical user setting up DigitalOcean Spaces. Options include
   step-by-step guides per provider, and the hosted option below.
+
+  One trap, met in December 2026: the form wants the provider's address and
+  the bucket separately, as S3 has them, but DigitalOcean's site offers an
+  "origin endpoint" to copy with the bucket (and region) already in it,
+  `https://<bucket>.<region>.digitaloceanspaces.com`. That is not what goes
+  in "Storage address". For a Space `my-space` in `sfo3`:
+
+  | Field | Value |
+  | --- | --- |
+  | Storage address | `https://sfo3.digitaloceanspaces.com` |
+  | Bucket | `my-space` |
+  | Region | blank (`us-east-1`); this worked |
+  | Bucket name in the host name | not ticked |
+
+  Pasting the origin endpoint as it is would apply the bucket twice: by the
+  code, everything would land under a folder named after the bucket, or
+  with the box ticked the host would not exist. Neither has been tried. The
+  form could recognise such an address and split it (in the web, Android and
+  iOS apps alike). Left for now, until more is known about what other
+  providers show.
+
+  Another, the same month: an access key made with read permission only.
+  DigitalOcean's page for making a key does not make the choice obvious.
+  Every write is then refused with 403, but in the browser it looks like a
+  CORS fault ("No 'Access-Control-Allow-Origin' header is present"), because
+  the storage's refusal carries no CORS headers and the browser hides it
+  from the page. The app can say only that it could not reach the storage.
+  A CORS fault of the bucket's own fails earlier, at the preflight. Asking
+  the storage from outside a browser (the command-line client) shows its
+  real answer.
 - **A hosted option** for users without their own bucket needs an account
   service to issue per-user storage credentials. The encryption design already
   means such a service would hold nothing readable.
