@@ -743,3 +743,32 @@ should not see more.
   `inspect()`; its record of requests is kept for as long as the app's
   process lives, rather than per tab. The iOS port has nothing like it yet,
   and the command-line client does not print it.
+
+## 28. Third-party code: permissive licenses only, with its notices shipped
+
+*December 2026.* The source stays private, so nothing the apps ship may be
+under a license that would require publishing it. A review of every
+repository's dependencies found none: the web app and the iOS app ship no
+code from others at all (decisions 2 and 20), and what the rest ship is under
+Apache 2.0, MIT or BSD-style licenses, or, for Google Play services, Google's
+own terms. What those licenses do ask is that their notices go with the app,
+and none of the apps did that.
+
+- **Nothing copyleft is shipped:** no GPL, LGPL, AGPL, MPL or the like in
+  what reaches users. Tools used only to build and test (Gradle's plugins,
+  Robolectric, Playwright, swift-crypto on Linux) are not shipped, and their
+  licenses do not matter here.
+- **The Android apps** carry `notices.json`, made at build time from each
+  app's actual runtime classpath, with the notices Play services carries for
+  the code inside it; the phone app shows it (Your data, Open-source
+  licenses). Each library's license is on record by hand in
+  `android-app/notices/libraries.txt`, and a library without one stops the
+  build, so a new dependency's license is looked at before it ships.
+  Google's oss-licenses plugin was the alternative; it brings a library and
+  screens of its own from outside AndroidX (decision 14).
+- **The Windows app** ships `THIRD-PARTY-NOTICES.txt` beside the program:
+  WebView2's loader (Microsoft's BSD-style license), and LLVM's C++ runtime
+  and parts of the MinGW-w64 runtime, which are linked into the program.
+- **Still to do:** the command-line client's single binaries contain the
+  Deno runtime (decision 25), whose notices (Deno, V8, and its Rust crates)
+  are to go with each download. The iOS app and the web app need nothing.
