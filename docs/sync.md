@@ -238,8 +238,9 @@ The Android app has the same scope, a screen reached from the same place in
 Your data, over its own port of `inspect()` and `list()` with details. Its
 activity record wraps the HTTP transport it gives the storage client, and
 covers everything since the app's process started (background rounds
-included), as Android has no tabs. The iOS app has its own port of the sync
-code and has no scope yet. The command-line client uses `sync-s3-js` and
+included), as Android has no tabs. The iOS app has it too, in the same way: a
+screen from the same place, over its own port of `inspect()`, with its
+record kept for as long as the app's process lives. The command-line client uses `sync-s3-js` and
 could print `inspect()` with little work; it does not yet.
 
 ## Verification
