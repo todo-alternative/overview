@@ -772,3 +772,35 @@ and none of the apps did that.
 - **Still to do:** the command-line client's single binaries contain the
   Deno runtime (decision 25), whose notices (Deno, V8, and its Rust crates)
   are to go with each download. The iOS app and the web app need nothing.
+
+## 29. The web app has the daily summary of tasks due, though not reminders
+
+*December 2026. Narrows decision 21's "the web app does not notify".* The
+optional daily notification of tasks due that day, until now for the phone
+apps only, is in the web app too: off unless asked for, a setting of that
+browser, at a time the user picks.
+
+- **Why this and not reminders.** Decision 21 left notifying to the phones
+  because a browser's notification may not come once the tab is closed. That
+  still holds for a reminder, which is for a moment. A summary of the day is
+  nearly as useful an hour late, so it can be shown late.
+- **It comes only while the app is open** in a tab or window, and the setting
+  says so. Waking a closed page takes a push server, which this system does
+  not have, and which would have to know when each user wants to be told.
+- **Late, the same day.** If the app was closed or the computer asleep at
+  the chosen time, the summary is shown when the app is next open that day.
+  A day that has ended is not made up for.
+- **What it lists is worked out when it is shown**, as on Android, after
+  waiting a few seconds for a sync if sync is set up. (iOS is given it
+  beforehand.) It says the same as on iOS: the open tasks due that day, not
+  those overdue, and nothing on a day with none.
+- **One between all the tabs** of a browser, kept so by a lock and a note of
+  the last day dealt with, beside the setting in `localStorage`. Nothing is
+  written to the store.
+- **Left out of the Windows app, for now.** Its shell refuses the page
+  notifications and shows its own (for reminders), so the setting is hidden
+  there. The shell could deliver the summary, and reliably, as it stays
+  running; that needs a new message between the two. It was not thought worth
+  it: on a desktop the app is likely to be open all day, with the tasks due
+  there to see. The summary is of more use on a phone, where the app may not
+  be opened.
