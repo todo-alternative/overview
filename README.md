@@ -43,7 +43,8 @@ All of them are expected to be checked out side by side in one directory.
 them, encrypted, between devices through an S3-compatible bucket the user
 supplies. Lists, tasks, steps, importance, My Day with suggestions, due
 dates with a Planned view, reminders (set and shown; the phone apps
-notify), repeating tasks (in the data model, the import from To Do and the web
+notify), an optional daily summary of the tasks due (a notification; decision
+29), repeating tasks (in the data model, the import from To Do and the web
 app; the phone apps' screens for them still to come), notes, search, manual ordering, backup
 export/import, importing from Microsoft To Do, and removing a lost device
 from sync with a recovery kit.
