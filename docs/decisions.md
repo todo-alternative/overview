@@ -831,3 +831,19 @@ is released.
   first, for the app to ask which is wanted. Nothing found in the data says
   whose an account is, so it is described by what is in it and when it last
   changed.
+
+## 31. The web site and the web app stay on one origin, for now
+
+*December 2026.* The site at `/` and the app at `/webapp/` share the origin
+`https://todo-alternative.com`, so a script on any page of the site could read
+the app's data, its sync secret and the storage credentials.
+
+- **Accepted, as the risk is low at present.** We control all of the site's
+  content and do not plan to put anything questionable there. Its pages have
+  no scripts.
+- **Moving the app to an origin of its own was the alternative.** It would
+  leave behind the data of everyone already using the web app, to be carried
+  over by sync or a backup, so it gets harder as users are added.
+- **What would reopen this** is in the [threat model](threat-model.md): chiefly
+  a third-party script on the site, content there that others write, or
+  opening the app beyond the beta.

@@ -34,6 +34,7 @@ All of them are expected to be checked out side by side in one directory.
 - [Sync and encryption](docs/sync.md): how devices sync through storage that cannot read the data, and what is still open.
 - [Formats](docs/formats.md): the exact formats and rules that every implementation (JavaScript, Android, iOS) must share.
 - [Removing a device](docs/device-revocation.md): per-device keys and a recovery key, so that a lost device can be shut out. Built in `sync-s3-js`, the web app, the Android app and the iOS app.
+- [Threat model](docs/threat-model.md): who has to be trusted, chiefly with the web app's code coming from our server, and what is planned about it.
 - [Watch companions](docs/watch.md): watch apps that show My Day and take changes, through the phone rather than syncing themselves. Agreed in outline (decision 22), not built.
 - [Decisions](docs/decisions.md): the choices made so far and the reasons, newest last.
 
