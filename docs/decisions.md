@@ -807,9 +807,8 @@ browser, at a time the user picks.
 
 ## 30. Groups of lists, as records of their own
 
-*December 2026.* As in To Do, lists can be put in named groups. In `store-js`
-and the web app so far; the Windows app's copy of it, the command-line client
-and the phone apps are to follow, all before any of them is released.
+*December 2026.* As in To Do, lists can be put in named groups. All the
+apps and the command-line client have it, and are to be released together.
 
 - **A new record type, `group`, and a `groupId` on lists**, with no migration.
   Versions from before this keep and sync both, and show the lists ungrouped.
@@ -847,3 +846,8 @@ the app's data, its sync secret and the storage credentials.
 - **What would reopen this** is in the [threat model](threat-model.md): chiefly
   a third-party script on the site, content there that others write, or
   opening the app beyond the beta.
+- **On the phones, a row's place says whether it is in a group.** Rows are
+  dragged one at a time, up and down only, so an open group ends with a thin
+  row of its own: a list dropped above it is in the group, and below it is
+  not. A list's menu also has a choice of group, which is the way into a
+  collapsed one.

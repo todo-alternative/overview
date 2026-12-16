@@ -42,7 +42,7 @@ All of them are expected to be checked out side by side in one directory.
 
 **Now:** a web app that keeps tasks in the browser's own storage, and can sync
 them, encrypted, between devices through an S3-compatible bucket the user
-supplies. Lists, tasks, steps, importance, My Day with suggestions, due
+supplies. Lists, groups of lists, tasks, steps, importance, My Day with suggestions, due
 dates with a Planned view, reminders (set and shown; the phone apps
 notify), an optional daily summary of the tasks due (a notification; decision
 29), repeating tasks (in the data model, the import from To Do and the web
@@ -54,4 +54,4 @@ from sync with a recovery kit.
 and the App Store).
 
 **Later:** a hosted storage option; the Windows app (decision 23) and other desktop apps; watch apps (Wear OS first, then Apple Watch; decision 22); and the remaining To Do
-features (list groups, attachments, sharing).
+features (attachments, sharing).
