@@ -19,7 +19,7 @@ Everything stored is a record:
 ```js
 {
   id: '3f0c…',            // random UUID
-  type: 'task',           // 'list' | 'task' | 'step'; never changes
+  type: 'task',           // 'list' | 'group' | 'task' | 'step'; never changes
   f: { title: 'Buy milk', important: false, … },   // field values
   s: { title: '0mj1x2k9a-000-k3v9q0zt', important: '…', … }   // stamp of each field's last write
 }
@@ -54,7 +54,8 @@ merged; fields with unusable values are read as defaults rather than trusted.
 
 | Type | Fields |
 | --- | --- |
-| `list` | `name`, `order`, `createdAt`, `deleted` |
+| `list` | `name`, `groupId`, `order`, `createdAt`, `deleted` |
+| `group` | `name`, `order`, `createdAt`, `deleted` |
 | `task` | `listId`, `title`, `note`, `important`, `completedAt`, `myDay`, `myDayOrder`, `dueDate`, `reminder`, `repeat`, `order`, `createdAt`, `deleted`, and on some imported tasks `imported` |
 | `step` | `taskId`, `title`, `completed`, `order`, `createdAt`, `deleted` |
 
@@ -63,6 +64,13 @@ Points that are not obvious:
 - **The built-in Tasks list has no record.** It has the fixed id `inbox`. If it
   were a record, two fresh devices would each create one and sync would produce
   two.
+- **A list knows its group**, not the other way round, so that moving a list
+  writes one record and two devices moving different lists never conflict.
+  Groups and the lists in no group share one order, as in To Do, so they can
+  be mixed. A list whose group is gone is read as being in none, so nothing is
+  lost if one device deletes a group while another adds a list to it. Whether
+  a group is shown collapsed is up to each device, and not stored here. See
+  [decision 30](decisions.md).
 - **`myDay` is a date**, the day the task was added to My Day, and the task is
   in My Day only while that is today. Nothing has to run at midnight, and
   devices cannot disagree about whether a reset has happened.
@@ -156,6 +164,7 @@ which is why importing is a merge and is safe to repeat.
 ## Planned additions
 
 Fields can be added to a record type without a migration: old records simply
-lack them. `myDayOrder`, `reminder` and `repeat` were added this way.
-Expected: list groups, list appearance.
+lack them. `myDayOrder`, `reminder`, `repeat` and a list's `groupId` were added this way.
+Record types can be added too, as `group` was: older versions keep and sync
+those they do not know. Expected: list appearance.
 Attachments will need thought, as they are large and do not belong in records.

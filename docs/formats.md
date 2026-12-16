@@ -122,7 +122,7 @@ writes (section 5.7) use it, so that every real write wins over them.
 - **Imported from Microsoft To Do**: the first 16 bytes of
   SHA-256 of the UTF-8 text `mstodo:<kind>:<Microsoft id>`, formatted as a
   UUID (lower-case hex, hyphens after 8, 12, 16 and 20 hex digits, version
-  bits *not* set). `kind` is `list`, `task` or `step`. Ports need this only if
+  bits *not* set). `kind` is `list`, `group`, `task` or `step`. Ports need this only if
   they import from Microsoft To Do; the plan is that only the web app does.
 - **The next occurrence of a repeating task** (section 5.7): derived the same
   way from `repeat:<id of the task completed>`, and each of its steps from
@@ -177,9 +177,16 @@ midpoint(a, b):            # a: lower digits ("" = 0); b: upper digits, or none 
 
 | Type | Fields as written |
 | --- | --- |
-| `list` | `name` (string), `order` (key), `createdAt` (ms), `deleted` (bool) |
+| `list` | `name` (string), `groupId` (string or null), `order` (key), `createdAt` (ms), `deleted` (bool) |
+| `group` | `name` (string), `order` (key), `createdAt` (ms), `deleted` (bool) |
 | `task` | `listId` (string), `title` (string), `note` (string), `important` (bool), `completedAt` (ms or null), `myDay` (date or null), `myDayOrder` (key or null), `dueDate` (date or null), `reminder` (ms or null), `repeat` (rule or null, section 5.7), `order` (key), `createdAt` (ms), `deleted` (bool); and on some imported tasks `imported` (object) |
 | `step` | `taskId` (string), `title` (string), `completed` (bool), `order` (key), `createdAt` (ms), `deleted` (bool) |
+
+A `group` is a group of lists, and a list's `groupId` the id of the group it
+is in, or null. Groups do not hold other groups. Lists written before groups
+existed (December 2026) do not have the field, and versions from before then
+keep and sync `group` records and `groupId` but show every list in one
+sequence, by *manual*.
 
 `myDayOrder` is the task's place in My Day, which the user arranges
 separately from its place in its list. Tasks written before it existed
@@ -207,6 +214,7 @@ synced as it is):
 | `deleted`, `important`, `completed` | JavaScript truthiness: false for absent, `null`, `false`, `0`, `""`; true for anything else, including `"false"`, `[]` and `{}` |
 | `name`, `title`, `note`, `taskId` | the value if a string, else `""` |
 | `listId` | the value if a non-empty string, else `inbox` |
+| `groupId` | the value if it is the id of a visible group record, else null |
 | `order` | the value if a valid order key, else `V` |
 | `createdAt` | the value if a finite number, else 0 |
 | `completedAt` | the value if a finite number, else absent. A task is completed when this is present (0 counts) |
@@ -222,6 +230,8 @@ synced as it is):
 - A task is visible only if its `listId` is `inbox` or the id of a visible
   list record.
 - A step is visible only if its `taskId` is a visible task.
+- A list is visible whatever its `groupId`: one whose group is deleted or
+  unknown is in no group.
 - Records of any other type are ignored by the model (but kept and synced).
 
 ### 5.4 Views and sorting
@@ -243,7 +253,10 @@ Comparators (all ties fall through to the next rule, ending with order then id):
 | Tasks (`inbox`) or a list | in that list, by *manual* | in that list, by *completion* |
 | Search | title, note or a step title contains the query, by *newest* | same, by *completion* |
 
-User lists are sorted by *manual*; steps within a task by *manual*.
+Groups and the lists in no group are sorted together, by *manual*; the lists
+within a group by *manual*; steps within a task by *manual*. Wherever all the
+user's lists are given in one sequence, a group's lists are where the group
+is.
 Planned groups (Earlier, Today, Tomorrow, Later) are by comparison with today
 and today + 1 day.
 
@@ -279,9 +292,14 @@ field:
 
 | Action | Fields written |
 | --- | --- |
-| Create list | all four: `name` (trimmed; `Untitled list` if empty), `order` = key after the last list, `createdAt` = now, `deleted` = false |
+| Create list | all five: `name` (trimmed; `Untitled list` if empty), `groupId` = the group given, or null, `order` = key after the last of its siblings, `createdAt` = now, `deleted` = false |
 | Rename list | `name` (trimmed; ignored if empty) |
 | Delete list | `deleted` = true (its tasks are untouched) |
+| Move list | as Reorder, among the siblings of the group it is moved to (by default the one it is in); and `groupId`, only if that changes |
+| Create group | all four: `name` (trimmed; `Untitled group` if empty), `order` = key after the last sibling, `createdAt` = now, `deleted` = false |
+| Rename group | `name` (trimmed; ignored if empty) |
+| Move group | as Reorder, among its siblings |
+| Delete group | `deleted` = true; and its lists take its place: for each, in order, `groupId` = null and `order` = the key between the one before (at first, the group's previous sibling) and the group's next sibling |
 | Create task | all thirteen fields (title trimmed; ignored if empty). `reminder` = the time given, or null. `repeat` = the rule given, made as in section 5.7, or null; given a rule and no due date, `dueDate` = today. `order` = key before the first open task in the list. If created in My Day, `myDay` = today and `myDayOrder` as for adding to My Day; otherwise both null |
 | Edit task | only what changed among `title` (trimmed; ignored if empty), `note`, `dueDate`. If the task has a `repeat` and `dueDate` is given: with null, `repeat` = null too; with a date, `repeat` = the rule as read, with `monthDay` set to the new date's day for `month` and `year` |
 | Move task to another list | `listId` and `order` (key before the first open task there) |
@@ -298,10 +316,15 @@ field:
 | Reorder | `order` of the moved item only, the key between its new neighbours |
 | Reorder in My Day | `myDayOrder` of the moved task only, the key between those of its new neighbours among the open tasks in My Day. Ignored if the task is not in My Day |
 
+**Siblings**, for lists and groups: the lists in one group are siblings of
+each other, and so are the groups and the lists in no group, together.
+
 **Reorder with equal neighbours.** If the new neighbours have equal keys
 (two devices generated the same key), there is no key between them. Instead,
 one commit renumbers every sibling, in the new order, with successive
-`keyBetween(previous, none)` starting from none.
+`keyBetween(previous, none)` starting from none. Deleting a group does the same
+if the siblings on either side of it have equal keys, with its lists in its
+place.
 
 In My Day the same is done, with `myDayOrder`, for the open tasks in My Day;
 and also whenever one of them, other than the task being moved, has no
@@ -659,7 +682,7 @@ reproduce every output.
 | `store-js/vectors/records.json` | Section 1: record validity and merging |
 | `store-js/vectors/dates.json` | Section 5.1: date validity and arithmetic, Planned groups |
 | `store-js/vectors/repeat.json` | Sections 3 and 5.7: reading rules, days of the week, next due dates (month ends, 29 February, the year 9999), moving a reminder on, derived ids |
-| `store-js/vectors/model.json` | Sections 5.2 to 5.4, 5.6 and 5.7: one set of records full of awkward values, and every view, count, search, suggestion group, read value (rules included) and the list of tasks with a reminder that it gives |
+| `store-js/vectors/model.json` | Sections 5.2 to 5.4, 5.6 and 5.7: one set of records full of awkward values, and the lists with their groups, every view, count, search, suggestion group, read value (rules included) and the list of tasks with a reminder that it gives |
 | `store-js/vectors/actions.json` | Sections 5.5 and 5.7: sequences of user actions and every record they change, completing repeating tasks included (with floor stamps on what that creates) |
 | `sync-s3-js/vectors/crypto.json` | Section 6: derivation, sealing with given nonces, opening and its failures, secrets, base64url |
 | `sync-s3-js/vectors/storage.json` | Section 7: normalising storage configurations |

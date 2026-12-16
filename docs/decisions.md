@@ -804,3 +804,30 @@ browser, at a time the user picks.
   it: on a desktop the app is likely to be open all day, with the tasks due
   there to see. The summary is of more use on a phone, where the app may not
   be opened.
+
+## 30. Groups of lists, as records of their own
+
+*December 2026.* As in To Do, lists can be put in named groups. In `store-js`
+so far; the ports and the apps' screens are to follow, all before any of them
+is released.
+
+- **A new record type, `group`, and a `groupId` on lists**, with no migration.
+  Versions from before this keep and sync both, and show the lists ungrouped.
+- **Groups and ungrouped lists are in one order**, so a list can go between
+  two groups. To Do's own data works this way. Groups do not nest.
+- **Deleting a group keeps its lists**, which take its place. Only deleting a
+  list hides tasks.
+- **Collapsed or not is each device's own affair**, and not synced, like other
+  matters of display.
+- **The import from To Do brings groups.** Their names are in a store of To
+  Do's database (`listGroups`) that our script did not copy until now, so files
+  made before then have none. Lists already here are not put in groups by
+  importing again, in keeping with decision 11's rule that an import never
+  changes what is here.
+- **The file can hold more than one account.** To Do keeps a database for each
+  account used in a browser and may leave the old one behind, out of date, when
+  the user changes to another. The importer used to take the account with the
+  most tasks without saying so. It now lists them, the most recently changed
+  first, for the app to ask which is wanted. Nothing found in the data says
+  whose an account is, so it is described by what is in it and when it last
+  changed.
