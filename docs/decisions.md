@@ -808,8 +808,8 @@ browser, at a time the user picks.
 ## 30. Groups of lists, as records of their own
 
 *December 2026.* As in To Do, lists can be put in named groups. In `store-js`
-so far; the ports and the apps' screens are to follow, all before any of them
-is released.
+and the web app so far; the Windows app's copy of it, the command-line client
+and the phone apps are to follow, all before any of them is released.
 
 - **A new record type, `group`, and a `groupId` on lists**, with no migration.
   Versions from before this keep and sync both, and show the lists ungrouped.
