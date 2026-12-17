@@ -172,33 +172,21 @@ Proposed, in addition:
 
 Once there are manifests, add how to check, and how to avoid relying on us.
 
-## Accepted for now: one origin for the site and the app
+## The site and the app have separate origins
 
-The web site (`/`) and the web app (`/webapp/`) are both at
-`https://todo-alternative.com`. Browser storage belongs to an origin, not a
-path, so a script on any page of the site could read the app's tasks, secret
-and credentials.
+The web site is at `https://todo-alternative.com` and the web app at
+`https://app.todo-alternative.com` (decision 32). Browser storage belongs to
+an origin, so a script on a page of the site cannot read the app's tasks,
+secret or credentials. Until December 2026 both were on one origin.
 
-This is accepted (decision 31). We write all of the site's content, and its
-pages have no scripts. A separate origin would not help against someone who
-takes over the server either, as one cluster serves both.
-
-It depends on the site staying that way. **Look at it again before:**
-
-- adding any script to the site from elsewhere (analytics, a chat or payment
-  widget, an embedded video's script);
-- serving content there that others write, or managing it with a CMS;
-- giving anyone edit access to the site who would not be trusted with the app;
-- **opening the app beyond the beta.** Browser data does not move with a
-  change of origin, so every user would have to move by sync or a backup file,
-  and add the new origin to their bucket's CORS rules. It is cheapest while
-  there are few users.
-
-A cheap safeguard meanwhile is a Content-Security-Policy on the site's pages
-that allows no scripts, so that one cannot be added without someone noticing.
-
-If it is ever moved, the new origin must not be `app.todoalternative.com`,
-which the Windows app uses (decision 23).
+- **It does not help against someone who takes over the server,** as one
+  cluster serves both.
+- **The app's origin must serve nothing but the app.** Anything else put there
+  would have the access this removes.
+- **The site can still mislead.** It has the link to the app, so someone who
+  could change the site could send users to an imitation.
+- `app.todoalternative.com`, without the hyphen, is a different origin: the
+  Windows app's own (decision 23).
 
 ## If it happens
 

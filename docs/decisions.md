@@ -833,6 +833,8 @@ apps and the command-line client have it, and are to be released together.
 
 ## 31. The web site and the web app stay on one origin, for now
 
+*Superseded by decision 32.*
+
 *December 2026.* The site at `/` and the app at `/webapp/` share the origin
 `https://todo-alternative.com`, so a script on any page of the site could read
 the app's data, its sync secret and the storage credentials.
@@ -851,3 +853,23 @@ the app's data, its sync secret and the storage credentials.
   row of its own: a list dropped above it is in the group, and below it is
   not. A list's menu also has a choice of group, which is the way into a
   collapsed one.
+
+## 32. The web app has an origin of its own
+
+*December 2026.* The web app moves from `https://todo-alternative.com/webapp/`
+to `https://app.todo-alternative.com`. The site stays where it was. This
+reverses decision 31.
+
+- **So that the site cannot reach the app's data,** by accident or through
+  something added to it later. It is done now because only a few internal
+  testers have to set up again.
+- **Nothing is carried over.** Testers set up sync again or import a backup,
+  and add the new origin to their bucket's CORS rules.
+- **The old address removes what the app left there.** The app's service
+  worker would otherwise go on serving it from its cache, and its data would
+  stay readable by the site. `/webapp/sw.js` on the site deletes both, and
+  `/webapp/` says where the app has gone.
+- **Two `stack` deployments,** as stack allows one hostname for each.
+- **The name is close to the Windows app's** `app.todoalternative.com`
+  (decision 23), which is never served on the web and does not change. A
+  bucket used with both needs both in its CORS rules.

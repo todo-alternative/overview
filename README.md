@@ -23,7 +23,7 @@ test it.
 | [`windows-app`](../windows-app) | The Windows app: a small native shell (C++, WebView2) around the web app, adding reminder notifications (decision 23). No port of the core. | First version built (cross-compiled from Linux) and run on Windows 11: the web app from disk, reminders as notifications with Complete and Snooze, staying in the notification area. No installer or code signing yet |
 | [`cli`](../cli) | `todo-alt`, a command-line client: tasks, sync and backup for scripts, CI and AI agents. Plain JavaScript on `store-js` and `sync-s3-js`, shipped also as single binaries (decision 25). | First version: tasks, lists, steps, export/import, sync set-up, joining and syncing; tested against the stand-in S3 server. Binaries not yet built in CI |
 | [`web-site`](../web-site) | The public web site at todo-alternative.com: what the project is, privacy and support pages. Static. | Live, behind the beta password |
-| [`deployment`](../deployment) | The `stack` deployment of todo-alternative.com: the web site at `/` and the web app at `/webapp/`. | Running |
+| [`deployment`](../deployment) | The two `stack` deployments: the web site at todo-alternative.com and the web app at app.todo-alternative.com. | Running |
 
 All of them are expected to be checked out side by side in one directory.
 
