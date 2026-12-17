@@ -211,7 +211,7 @@ to contact users: the web site, and a notice in the app, are all there is.
 
 ## Open questions
 
-- Whether to publish the source, and under what license.
+- When to publish the source. The license for it is settled (decision 33).
 - Whether the service worker can set the connection rules reliably.
 - Whether the web app should tell the user when its code has changed, and let
   them decline. That would guard against accidents, not against us.
