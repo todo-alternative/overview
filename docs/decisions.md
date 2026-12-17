@@ -908,3 +908,24 @@ stay private.
 - **Still to do before publishing:** a lawyer's review of the text, and a
   check of each repository's history, issues, pull requests and logs for
   anything that should not be public.
+
+## 34. The command-line client is under the web app's license too
+
+*December 2026. Extends decision 33 to `cli`, which may also be made public.*
+
+- **The same license,** as its `vendor/` holds all of `store-js` and
+  `sync-s3-js`: looser terms there would undo theirs. The license's "official
+  app" now takes in every app and program we provide, the command-line one by
+  name, and its use by scripts and AI agents.
+- **Others may not package it** (Homebrew, npm, a public container image)
+  without asking, as that is redistribution. We can do so ourselves.
+- **The executables carry their notices.** This was left to do in decision 28.
+  Deno publishes none for its runtime, so `cli/tools/notices.mjs` makes them
+  from its source, and the version of Deno is pinned so that they match what is
+  built. `todo-alt license` prints the license, and `todo-alt license notices`
+  the notices; both are also published beside the executables.
+- **Four small parts of Deno are under MPL-2.0** (`cooked-waker`, `cssparser`,
+  `dtoa-short`, `smartstring`), which decision 28 said nothing shipped was. It
+  asks only that changes to those files be published, and that people be told
+  where to get their source. We do not change them, and the notices give the
+  addresses. It does not reach our own code, so it is accepted for the runtime.
