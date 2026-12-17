@@ -873,3 +873,38 @@ reverses decision 31.
 - **The name is close to the Windows app's** `app.todoalternative.com`
   (decision 23), which is never served on the web and does not change. A
   bucket used with both needs both in its CORS rules.
+
+## 33. The web app's source may be read and self-hosted, but not resold
+
+*December 2026. Narrows decision 28's "the source stays private".* The web app,
+`store-js` and `sync-s3-js` are under a license of our own,
+`LICENSE.txt` in each, so that those repositories can be made public. The
+copyright is Bozeman Pass, Inc.'s. The other repositories are not covered, and
+stay private.
+
+- **Why publish.** Anyone who opens the app is served its source already, and
+  users who are asked to trust it should be able to have it reviewed
+  ([threat model](threat-model.md)).
+- **Allowed:** using our app for anything, work included; reviewing and
+  testing the code and publishing the findings; and hosting it for oneself, a
+  household, or the members of one's own organization.
+- **Not allowed:** offering it to anyone else, paid or free, as that is the
+  service we provide; redistributing it; or making another product from the
+  code.
+- **The code is protected, not the idea.** Someone may write their own from a
+  description of what the app does. They are to put in the work of building,
+  testing and debugging it, rather than copy ours.
+- **Existing licenses did not fit.** An open source one, AGPL included, allows
+  a competing service. PolyForm Strict allows only noncommercial use, which
+  would leave out using the app at work. PolyForm Shield and the Elastic
+  License 2.0 allow redistribution and changed versions. The text borrows its
+  approach from MEGA's and Privatemode's code review licenses, and from
+  Elastic's limit on hosted services.
+- **AI training is not mentioned in it.** GitHub's terms let GitHub and its
+  affiliates train on public repositories with no way to opt out, whatever the
+  license says.
+- **`LICENSE.txt` is served with the app,** as that is how most people get the
+  code.
+- **Still to do before publishing:** a lawyer's review of the text, and a
+  check of each repository's history, issues, pull requests and logs for
+  anything that should not be public.
