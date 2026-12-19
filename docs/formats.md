@@ -514,6 +514,20 @@ information and is dropped; a port may be given with leading zeros; text with
 no scheme (`s3.example.com`) is not a URL; any other scheme is "must start with
 https:// or http://", not "not a web address".
 
+**iCloud in place of a bucket.** The iOS app can make one other kind of
+configuration, as an experiment (decision 35). It has the same seven fields,
+so that setup codes and recovery kits keep their format: `endpoint` is exactly
+`icloud:`, `bucket` is an opaque id for the iCloud account (it may start with
+`_`, so the rule above does not apply; it may not be empty), `addressing` is
+`path`, and the others are empty, `region` and the credentials included. The
+object keys are the same as in a bucket.
+
+An app that cannot sync through iCloud must refuse it. By the rules above it
+does already, with the message about `https://`, but that is no help to
+someone who was given a setup code. It should look for `icloud:` first and say
+that these tasks are synced through iCloud, which works only on Apple devices.
+None of the apps but iOS does this yet. It is not in the test vectors.
+
 The text that carries a configuration between devices, with what else a
 device needs to join, is the setup code of section 13.8.
 

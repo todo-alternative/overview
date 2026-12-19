@@ -929,3 +929,34 @@ stay private.
   asks only that changes to those files be published, and that people be told
   where to get their source. We do not change them, and the notices give the
   addresses. It does not reach our own code, so it is accepted for the runtime.
+
+## 35. On iOS, the user's iCloud account in place of a bucket, as an experiment
+
+*December 2026.* Setting up a bucket is the hardest part of using sync. Apple
+lets an app keep data in the user's own iCloud account (CloudKit's private
+database), with nothing to set up, which would suit people with only Apple
+devices. The general form of this, and what else might take a bucket's place,
+is in [sync and encryption](sync.md), "Storage other than S3".
+
+- **It goes beneath the sync scheme, and not in place of it.** CloudKit has a
+  sync engine of its own, but using it would mean a second way of merging, for
+  one platform, that had to be shown to lose nothing. As a store for the same
+  encrypted objects, it leaves everything above it as it was, and Apple, like
+  any provider, holds only what it cannot read.
+- **Setup codes and the recovery kit stay.** The vault's secret could go to
+  the user's other devices through iCloud Keychain, and adding a device would
+  then take no code. Not for now: whoever got into the Apple Account might
+  then get the tasks too, and decision 26 keeps the keys out of iCloud
+  Keychain. To be looked at again if the experiment succeeds, as without it
+  the second device is no easier to add than with a bucket.
+- **Not iCloud Drive, nor the key-value store:** the first gives the app
+  little say in when files arrive, and the second holds about 1 MB.
+- **S3 stays the main way,** and the only one that takes in other platforms.
+  The screen says so before iCloud is chosen. Moving to a bucket later means
+  setting sync up again on each device. The tasks stay on the devices
+  throughout.
+- **It is left out of the ordinary build** until it is shown to work. What is
+  to be found out is whether a listing made from CloudKit's changes always has
+  every finished write. If not, the experiment ends there. It also needs the
+  developer account set up
+  ([issue 33](https://github.com/todo-alternative/ios-app/issues/33)).
