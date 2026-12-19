@@ -391,7 +391,9 @@ could print `inspect()` with little work; it does not yet.
   an access key and CORS rules, then filling in the form, was confusing even
   for a technical user setting up DigitalOcean Spaces. Options include
   step-by-step guides per provider, storage the user already has (see
-  "Storage other than S3"), and the hosted option below.
+  "Storage other than S3"), and the hosted option below. The first now
+  exists: the site's [help with setting up storage](https://todo-alternative.com/storage-setup.html),
+  which every app's set-up form links to (December 2026).
 
   One trap, met in December 2026: the form wants the provider's address and
   the bucket separately, as S3 has them, but DigitalOcean's site offers an
