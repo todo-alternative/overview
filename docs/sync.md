@@ -397,8 +397,8 @@ could print `inspect()` with little work; it does not yet.
   the bucket separately, as S3 has them, but DigitalOcean's site offers an
   "origin endpoint" to copy with the bucket (and region) already in it,
   `https://<bucket>.<region>.digitaloceanspaces.com`. That is not what goes
-  in "URL" ("Storage address" in the Android and iOS apps, and in the web app
-  until December 2026). For a Space `my-space` in `sfo3`:
+  in "URL" (called "Storage address" until December 2026). For a Space
+  `my-space` in `sfo3`:
 
   | Field | Value |
   | --- | --- |
@@ -426,7 +426,7 @@ could print `inspect()` with little work; it does not yet.
 
   The region is a smaller trap. Left blank it means `us-east-1`, which is
   what requests are then signed with. DigitalOcean and Backblaze both worked
-  with it blank (tried in December 2026), so the web app's form says "leave
+  with it blank (tried in December 2026), so the apps' forms say "leave
   blank if unsure". Amazon is the exception: a bucket in another region is
   expected to refuse the request, and the app's message then blames the keys
   ("The storage refused the access key or secret key").
