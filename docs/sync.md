@@ -397,11 +397,12 @@ could print `inspect()` with little work; it does not yet.
   the bucket separately, as S3 has them, but DigitalOcean's site offers an
   "origin endpoint" to copy with the bucket (and region) already in it,
   `https://<bucket>.<region>.digitaloceanspaces.com`. That is not what goes
-  in "Storage address". For a Space `my-space` in `sfo3`:
+  in "URL" ("Storage address" in the Android and iOS apps, and in the web app
+  until December 2026). For a Space `my-space` in `sfo3`:
 
   | Field | Value |
   | --- | --- |
-  | Storage address | `https://sfo3.digitaloceanspaces.com` |
+  | URL | `https://sfo3.digitaloceanspaces.com` |
   | Bucket | `my-space` |
   | Region | blank (`us-east-1`); this worked |
   | Bucket name in the host name | not ticked |
@@ -422,6 +423,26 @@ could print `inspect()` with little work; it does not yet.
   A CORS fault of the bucket's own fails earlier, at the preflight. Asking
   the storage from outside a browser (the command-line client) shows its
   real answer.
+
+  The region is a smaller trap. Left blank it means `us-east-1`, which is
+  what requests are then signed with. DigitalOcean and Backblaze both worked
+  with it blank (tried in December 2026), so the web app's form says "leave
+  blank if unsure". Amazon is the exception: a bucket in another region is
+  expected to refuse the request, and the app's message then blames the keys
+  ("The storage refused the access key or secret key").
+
+  An idea for later: **provider-aware warnings** in the form. Where the URL
+  shows which provider it is, the form could point out values that look
+  wrong for it. They would be warnings that do not stop the user going on,
+  since what a provider accepts cannot be predicted for certain. Two to
+  start with:
+
+  - An Amazon URL that names a region (`https://s3.us-west-2.amazonaws.com`)
+    with the region blank or different. The form could offer to fill it in.
+  - A URL with the bucket's name already in it, as above.
+
+  The checks could go in sync-s3-js, for the web and Windows apps to share,
+  with test vectors for the Android and iOS versions.
 - **A hosted option** for users without their own bucket needs an account
   service to issue per-user storage credentials. The encryption design already
   means such a service would hold nothing readable.
