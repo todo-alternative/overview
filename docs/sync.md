@@ -187,6 +187,76 @@ ever existed.
   GET, PUT and DELETE, and any request headers.
 - Credentials that can read, write, list and delete within the folder.
 
+## Storage other than S3
+
+Nothing in the engine is particular to S3. It needs a store with four
+operations, so other storage can take the bucket's place beneath it, with the
+encryption, setup codes, recovery kit and removal of devices as they are. The
+reason to want that is that a bucket is hard to set up (see the end of this
+document), while many people already have storage that an app may use a
+private corner of.
+
+The iOS app has the first of these, through iCloud
+([decision 35](decisions.md)). **It is an experiment: tested only against a
+CloudKit held in memory, and not yet run against the real one.** This section
+is for whoever tries another.
+
+**What the engine needs** (`ObjectStore` in the iOS app, with
+`CloudObjectStore` as the example; the object given as `objects` in
+`sync-s3-js`):
+
+| Operation | What it must do |
+| --- | --- |
+| put | Write an object of any size under a key, over what is there, if anything. Return only once it is stored. |
+| get | Give the object's bytes, or say that there is none, as distinct from failing. |
+| delete | Succeed whether or not the object was there. |
+| list | Give the keys under a prefix, after a given key, in byte order; and with the delimiter `/`, the distinct "folders" instead. |
+
+- **Once a put has returned, every later get and list, from any device, must
+  see it.** This is the requirement most likely to fail, and quietly: the
+  cursor for a device moves past an object that a listing left out, if a
+  later one was in it, and that object is then not fetched. Its contents may
+  still come in a later compaction, but a device that missed it may also
+  compact, and delete it as though it had been merged.
+- **Nothing else is asked of it:** no locks, conditional writes or
+  transactions, as no two devices write the same task object.
+- Folders need not exist. A store with flat names can hold whole keys as
+  names, and the listing can be worked out on the device.
+
+**What doing it for iCloud taught:**
+
+- **Do not list with a query or search** unless it is documented to be up to
+  date. They often read an index that lags behind the writes. A feed of
+  changes since a token, where there is one, is a better source: keep the
+  names of all the objects, ask for the changes before each listing, and
+  start again from nothing when the token is refused. Compaction keeps the
+  names to a few hundred, so they can be held in memory.
+- **Tie the configuration to one account,** and check it before every
+  operation. An account, unlike a bucket, can be switched under the app, and
+  the tasks must not follow into another person's or an employer's.
+- **Do not put back what the user deleted.** Make the container only when
+  sync is set up. If it is missing later, say so and stop.
+- **Removing a device cannot revoke its access to the storage.** There is no
+  storage key to change: it can read nothing new, but can damage what is
+  there for as long as it is signed in. The app has to say so, and tell the
+  user to remove the device from the account as well.
+- **Fail soon.** Platform libraries may hold an operation back and retry for
+  hours or days. A round should fail, and be tried again by the app.
+- **The provider learns who the user is,** as it holds the account, though
+  still nothing of the tasks. What the storage can see is otherwise as above.
+- **Other apps will be handed its setup codes,** so a new kind of storage
+  needs an entry in [formats](formats.md) section 7.
+
+**Candidates.** iCloud serves Apple devices only. These two have web APIs, so
+that one might serve every platform and people with a mixture of devices.
+Neither has been tried. Each needs a sign-in flow in every app and our
+registration with the provider, and the consistency of each is not known.
+
+| | For | To find out |
+| --- | --- | --- |
+| Google Drive's [application data folder](https://developers.google.com/workspace/drive/api/guides/appdata) | Hidden, and only for the app. Its scope, `drive.appdata`, is classed as non-sensitive. The [change feed](https://developers.google.com/workspace/drive/api/reference/rest/v3/changes/list) can be asked about that folder. | Whether that scope alone is enough for the change feed, on which the reference contradicts itself. Whether the feed has every finished write. |
+| OneDrive's [app folder](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/special-folders-appfolder?view=odsp-graph-online) | A folder for the app, with a delta feed. | The permission for that folder alone is [for personal accounts only](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/permissions_reference?view=odsp-graph-online). There is an unanswered [report](https://learn.microsoft.com/en-us/answers/questions/5983388/personal-onedrive-newly-consented-apps-get-403-acc) of it failing for users new to an app. |
+
 ## Looking in: the sync scope
 
 With no server between the devices, there is nowhere to look to see whether
@@ -320,7 +390,8 @@ could print `inspect()` with little work; it does not yet.
 - **Setting up a bucket is too hard for most people.** Creating a bucket,
   an access key and CORS rules, then filling in the form, was confusing even
   for a technical user setting up DigitalOcean Spaces. Options include
-  step-by-step guides per provider, and the hosted option below.
+  step-by-step guides per provider, storage the user already has (see
+  "Storage other than S3"), and the hosted option below.
 
   One trap, met in December 2026: the form wants the provider's address and
   the bucket separately, as S3 has them, but DigitalOcean's site offers an
