@@ -1,11 +1,13 @@
 # Watch companions
 
-**Status: agreed in outline (decision 22). The Wear OS companion is begun**
-in `android-app` (its `watchlink` and `wear` modules): everything here up to
-new tasks by voice is written, and the part that needs no device is tested,
-but neither end has yet run on a phone and watch. An Apple Watch companion
-for the iOS app follows the same design once the iOS app has run on an
-iPhone. This document is the design; the message formats as first built are
+**Status: agreed in outline (decision 22), and both companions are begun.**
+The Wear OS one is in `android-app` (its `watchlink` and `wear` modules):
+everything here up to new tasks by voice is written, and the part that needs
+no device is tested, but neither end has yet run on a phone and watch. The
+Apple Watch one is in `ios-app` (the `TodoWatch` library and the `Watch`
+app target), on the same design: it has run in a pair of simulators, where
+the watch's changes did not reach the phone app, and not yet on hardware
+(see that repository's README). This document is the design; the message formats as first built are
 under [Messages](#messages), and move to [formats](formats.md) if the two
 watches are to share them.
 
@@ -243,7 +245,7 @@ up with much the same facilities, so the mapping is close.
 2. The Wear OS app: My Day shown and updated by snapshot; complete and
    reopen; the outbox and acknowledgement; then new tasks by voice.
 3. A Tile with the first few open tasks in My Day.
-4. The Apple Watch app, once the iOS app runs on an iPhone.
+4. The Apple Watch app (begun; the iOS app has run on an iPhone).
 
 ## Open questions
 

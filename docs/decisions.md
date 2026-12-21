@@ -211,8 +211,8 @@ published. The iOS bundle id should follow the same pattern.
 
 ## 16. A device can be removed: per-device keys and a recovery key
 
-*December 2026. Reverses the accepted cost in decision 8. Agreed, not yet
-built.* For general use, a stolen device must be removable without setting
+*December 2026. Reverses the accepted cost in decision 8. Built in
+`sync-s3-js`, the web app and both phone apps.* For general use, a stolen device must be removable without setting
 sync up afresh by hand. The design is in
 [removing a device](device-revocation.md). In short:
 
@@ -330,7 +330,7 @@ QR code, and the Android app can scan it.
 - **Not done:** a QR code for the recovery kit (it is meant to be kept off
   the device, not passed between screens); the Android app showing its own
   setup codes as QR codes; scanning in the web app. Scanning with a real
-  camera has not been tried yet.
+  camera has since been done, on Android phones, from the web app's code.
 
 ## 20. On iOS, all cryptography goes through the platform (CryptoKit)
 
@@ -542,7 +542,9 @@ Left as the web app has it, for now:
 
 Still to settle when it is built: how it is installed (a plain installer or
 an MSIX package), and code signing, without which Windows warns users away
-from a downloaded program. Whether the web app's Playwright tests can drive
+from a downloaded program. (Since settled: a per-user NSIS installer with
+the x64 and ARM64 programs in it, and releases signed with Azure Artifact
+Signing; see `windows-app`'s README.) Whether the web app's Playwright tests can drive
 the shell is to be tried; Playwright documents support for WebView2.
 
 What would send us to a native app after all: reminders that cannot be made
@@ -650,8 +652,8 @@ for AI agents managing someone's tasks.
   mean something, nothing interactive, and ids (or the start of them) that
   can be passed back in.
 
-Not done yet: removing a device and recovering with the recovery kit,
-changing storage credentials, and a "stateless" backup that reads the vault
+Not done yet: removing a device and recovering with the recovery kit, and
+a "stateless" backup that reads the vault
 with the recovery kit and keeps nothing between runs (for CI, where keeping
 a device's file between runs is awkward).
 
@@ -771,7 +773,8 @@ and none of the apps did that.
   and parts of the MinGW-w64 runtime, which are linked into the program.
 - **Still to do:** the command-line client's single binaries contain the
   Deno runtime (decision 25), whose notices (Deno, V8, and its Rust crates)
-  are to go with each download. The iOS app and the web app need nothing.
+  are to go with each download. (Done in decision 34.) The iOS app and the
+  web app need nothing.
 
 ## 29. The web app has the daily summary of tasks due, though not reminders
 
@@ -830,6 +833,11 @@ apps and the command-line client have it, and are to be released together.
   first, for the app to ask which is wanted. Nothing found in the data says
   whose an account is, so it is described by what is in it and when it last
   changed.
+- **On the phones, a row's place says whether it is in a group.** Rows are
+  dragged one at a time, up and down only, so an open group ends with a thin
+  row of its own: a list dropped above it is in the group, and below it is
+  not. A list's menu also has a choice of group, which is the way into a
+  collapsed one.
 
 ## 31. The web site and the web app stay on one origin, for now
 
@@ -848,11 +856,6 @@ the app's data, its sync secret and the storage credentials.
 - **What would reopen this** is in the [threat model](threat-model.md): chiefly
   a third-party script on the site, content there that others write, or
   opening the app beyond the beta.
-- **On the phones, a row's place says whether it is in a group.** Rows are
-  dragged one at a time, up and down only, so an open group ends with a thin
-  row of its own: a list dropped above it is in the group, and below it is
-  not. A list's menu also has a choice of group, which is the way into a
-  collapsed one.
 
 ## 32. The web app has an origin of its own
 
