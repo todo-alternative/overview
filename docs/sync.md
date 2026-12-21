@@ -362,8 +362,15 @@ could print `inspect()` with little work; it does not yet.
   compaction (`sync-s3-js/test/real-s3.test.mjs`), and the web app's browser
   sync tests. SeaweedFS is used rather than MinIO because of MinIO's licence
   change.
-- **Not yet run against AWS S3 itself**, or any hosted service. Do so before
-  trusting one with real data; the same tests can be pointed at it.
+- A TLA+ model of the engine (`sync-s3-js/spec/`), an experiment, checks
+  every order of steps for a few devices stopping at any point, and finds
+  nothing lost; so far run at small sizes only.
+- **Hosted services: used from the apps, and one tested in CI.** People
+  have synced through hosted S3-compatible storage from the apps on their
+  devices. `sync-s3-js`'s CI has a job that runs the real-server test against
+  DigitalOcean Spaces, in an account used only for testing, once its bucket
+  and key are set up (that repository's README, "Tests"). Nothing runs
+  against AWS S3 itself.
 
 ## Open questions and known limits
 

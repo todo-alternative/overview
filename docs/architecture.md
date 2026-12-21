@@ -114,6 +114,13 @@ What this means in practice:
 - `android-app`: the port of the core against every test vector, and against a
   real S3 server, including syncing with the JavaScript code itself (run by
   Node) so that each reads the other's objects.
+- `ios-app`: the Swift port against every test vector, on Linux and macOS,
+  syncing with the JavaScript code; the app and the Apple Watch app run in
+  simulators in CI.
+- `windows-app`: the shell's portable C++, a check that its copy of the web
+  app is current, and the installer run on x64 and ARM64 Windows in CI.
+- `cli`: the commands, syncing devices through the stand-in S3 server, and
+  each built binary run through set-up, joining and syncing.
 
 **One local S3 server for everything.** The tests that need a real server
 read `S3_TEST_ENDPOINT` and its companions, in every repository. CI starts
