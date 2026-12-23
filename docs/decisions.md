@@ -963,3 +963,27 @@ is in [sync and encryption](sync.md), "Storage other than S3".
   every finished write. If not, the experiment ends there. It also needs the
   developer account set up
   ([issue 33](https://github.com/todo-alternative/ios-app/issues/33)).
+
+## 36. The Windows app is public, under the web app's license too
+
+*December 2026. Extends decision 33, which had the repositories it does not
+cover stay private, to `windows-app`.*
+
+- **Why public.** It is a small shell around the web app, whose source is
+  public already and is most of what the repository holds, so there was
+  little to be gained by keeping it private.
+- **The same license,** as `web/` is a copy of the web app: looser terms
+  there would undo those, as with `cli` (decision 34). The license's "official
+  app" already takes in apps for desktop computers.
+- **Nothing in it conflicts with that.** WebView2's loader is under
+  Microsoft's BSD-style license. LLVM's C++ runtime (Apache 2.0 with LLVM's
+  exceptions) and the MinGW-w64 runtime (permissive) are linked into the
+  program. All three ask only for their notices, which are shipped
+  (decision 28).
+- **Some of the Windows headers it is built with are under the LGPL:**
+  MinGW-w64 has them from Wine, for WinRT notifications among others. They
+  only declare Windows' own interfaces, a use that the LGPL (version 2.1,
+  section 5) leaves unrestricted, and none of Wine's code is in the program.
+- **The installer** contains NSIS's own code, under the zlib license, and its
+  LZMA module, under the Common Public License with an exception for
+  installers made with it. Neither reaches our code.

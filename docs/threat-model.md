@@ -54,9 +54,8 @@ What makes it better:
 - **There are no third-party runtime libraries and no build step** (decision
   2). The files served are the files in the repository, readable as they are.
 - **There are no accounts**, so the server has little to tell users apart by.
-- **The code served is already public in effect**: whoever can open the app
-  can read all of it. Keeping the repository private hides little of the web
-  app.
+- **The code served is public**: whoever can open the app can read all of it,
+  and the repositories of the web app and its two libraries are public too.
 
 ### The installed apps
 
@@ -134,24 +133,21 @@ detect, and the third gives users a way to rely on us less.
   file served. With no build step this can be made directly from the
   repository.
 - **Sign it and put it in a public log**, such as Sigstore's, so that we
-  cannot quietly publish a second version or deny the first. Check first what
-  a log entry reveals about a private repository.
+  cannot quietly publish a second version or deny the first.
 - **A script anyone can run** to compare the live app with the manifest, and
   **a monitor that runs it** somewhere that is not our infrastructure and
   does not share its credentials.
-- **Publish the source of the web app and its two libraries**, if we are
-  willing. The manifest can then be followed back to readable history. This is
-  a separate choice from the license it is under.
+- The source of the web app and its two libraries is published, so the
+  manifest can be followed back to readable history.
 
 The limit: a monitor sees what it is served, not what a singled-out user is
 served. Only a check in the user's own browser closes that, which is what
 WEBCAT and WAICT are for. The manifests should be useful groundwork for
 either.
 
-**An outside audit** is the alternative if the source stays private, and worth
-having if it does not. It should name the hashes it covers, or it says nothing
-about what is served. It is an opinion of one version, not proof that there is
-no back door.
+**An outside audit** is worth having as well. It should name the hashes it
+covers, or it says nothing about what is served. It is an opinion of one
+version, not proof that there is no back door.
 
 ### 3. Offer ways not to rely on our server
 
@@ -211,7 +207,6 @@ to contact users: the web site, and a notice in the app, are all there is.
 
 ## Open questions
 
-- When to publish the source. The license for it is settled (decision 33).
 - Whether the service worker can set the connection rules reliably.
 - Whether the web app should tell the user when its code has changed, and let
   them decline. That would guard against accidents, not against us.
