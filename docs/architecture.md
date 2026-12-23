@@ -64,10 +64,10 @@ What this means in practice:
   map that points at `vendor/`, which holds committed copies of each library's
   `src/`. `npm run vendor` in `web-app` refreshes the copies, and a test fails
   if they have drifted. `sync-s3-js` likewise keeps a copy of `store-js` for
-  its tests. Always edit the library and re-vendor; never edit a copy. The
-  repositories are private, so each must be testable in CI on its own, which
-  is why the copies are committed. Deployment tooling that assembles the site
-  from the repositories could replace this later.
+  its tests. Always edit the library and re-vendor; never edit a copy. Each
+  repository must be testable in CI on its own, without access to the
+  others, which is why the copies are committed. Deployment tooling that
+  assembles the site from the repositories could replace this later.
 - **Node is used only for tooling**: a small static server, the tests, and
   scripts. Unit tests use Node's built-in runner and need no install. Browser
   tests use Playwright, the web app's only (development) dependency.
