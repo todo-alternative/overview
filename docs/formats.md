@@ -903,10 +903,13 @@ without touching the storage. Otherwise:
    *unreadable*, not *newer*. (Anyone with the storage credentials can write
    one; the signed `format` is what says the vault is newer.) A batch whose
    `v` is not 1 is still *newer*.
+7. After a complete round without warnings, publish the applicable rotation
+   confirmations (section 13.9).
 
 **Taking up a record.** If this device is in it with exactly its own two
 public keys and the secret wrapped to it unwraps: the epoch becomes that
-record's (tail, secret, bytes), `entry` is cleared, and the state is saved.
+record's (tail, secret, bytes), `entry` and `passedOn` are cleared,
+`credentialsSeen` returns to zero, and the state is saved.
 Otherwise set `removed` to the tail, save, and fail with `removed`.
 
 Failures have a reason: `not-set-up`, `removed`, `update`, `setup` (a setup
@@ -958,7 +961,7 @@ ids of the devices to keep:
 5. Run the engine on the new vault. A vault this device has not synced with
    before is a new target (section 8.3), so everything it holds is uploaded.
 6. Only if step 3 read everything: delete the old vault, the old epoch's
-   `devices/` and `storage/` objects, and every older epoch record.
+   `devices/`, `storage/` and `confirm/` objects, and every older epoch record.
 
 **Leave.** Delete the state. Nothing in the storage changes.
 
@@ -1038,3 +1041,33 @@ whitespace. Decoders remove all whitespace from the input first, then:
   anything else is not a recovery kit; then as above.
 
 The vectors hold the exact messages.
+
+### 13.9 Rotation confirmations
+
+Clients can show which devices have completed a sync after a vault or
+storage key change. Older clients ignore these objects and may stay
+unconfirmed even when they have switched keys.
+
+Each object contains the raw 96-byte device signature (section 13.1) over
+the UTF-8 bytes of the full object name, excluding the user's storage
+prefix, followed by a colon and the payload below. These signatures use
+the device signing key directly.
+
+| Object name | Payload |
+| --- | --- |
+| `<root id>/confirm/<tail>/vault/<device id>` | Empty string |
+| `<root id>/confirm/<tail>/<n>/<device id>` | Base64url of the exact encrypted credential object in `passedOn` |
+
+Write the vault confirmation for epochs after the first. Write the storage
+confirmation using the adopted credentials when `passedOn` has the number
+in `credentialsSeen`. Here `n` is decimal without leading zeroes. Skip
+objects already in the round's listing. A later round restores missing
+confirmations.
+
+Verify against the signing key of the current member with that device ID.
+For storage, use the greatest number seen locally or listed for this epoch.
+Only count a confirmation if the local `passedOn` matches that number and
+the signature verifies over its bytes. Otherwise show the vault confirmation
+if valid, or waiting for confirmation. A missing or invalid signature leaves
+the device unconfirmed. A confirmation records a past successful sync. It
+cannot establish that the old storage key has been revoked.
